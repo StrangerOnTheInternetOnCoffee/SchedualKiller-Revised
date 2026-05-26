@@ -1,0 +1,3706 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>스케줄 킬러 — 학습 일정 통합 관리</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Pretendard:wght@300;400;500;600;700;800&family=JetBrains+Mono:wght@400;500&display=swap" rel="stylesheet">
+<style>
+/* ===== 디자인 토큰 ===== */
+:root {
+  /* 고등학생 모드 (기본) - 절제된 톤 */
+  --bg: #fafaf7;
+  --bg-elevated: #ffffff;
+  --bg-soft: #f3f3ee;
+  --border: #e5e5dc;
+  --border-strong: #d4d4c7;
+  --text: #1a1a1a;
+  --text-muted: #6b6b66;
+  --text-faint: #9a9a92;
+  --accent: #2d5a3d;
+  --accent-soft: #e8f0ea;
+  --accent-strong: #1f4029;
+  --warn: #c2410c;
+  --warn-soft: #fef0e8;
+  --danger: #b91c1c;
+  --danger-soft: #fee8e8;
+  --info: #1e5a8a;
+  --info-soft: #e6f0f7;
+  --radius: 10px;
+  --radius-sm: 6px;
+  --shadow-sm: 0 1px 2px rgba(0,0,0,0.04);
+  --shadow: 0 2px 8px rgba(0,0,0,0.06);
+  --shadow-lg: 0 8px 24px rgba(0,0,0,0.08);
+  --font-display: 'Pretendard', -apple-system, BlinkMacSystemFont, sans-serif;
+  --font-body: 'Pretendard', -apple-system, sans-serif;
+  --font-mono: 'JetBrains Mono', monospace;
+  --transition: 180ms cubic-bezier(0.4, 0, 0.2, 1);
+}
+
+/* 둥근 모드 - 모서리만 부드럽게 */
+[data-tone="round"] {
+  --radius: 16px;
+  --radius-sm: 10px;
+}
+[data-tone="round"] .brand-mark { border-radius: 12px; }
+[data-tone="round"] .mail-item { border-radius: 8px; margin: 2px 6px; border-bottom: none; }
+[data-tone="round"] .stat-card,
+[data-tone="round"] .card,
+[data-tone="round"] .login-card,
+[data-tone="round"] .assignment-group,
+[data-tone="round"] .settings-section,
+[data-tone="round"] .failed-item,
+[data-tone="round"] .notif-page-item {
+  border-radius: 18px;
+}
+[data-tone="round"] .btn,
+[data-tone="round"] .google-btn,
+[data-tone="round"] .danger-btn {
+  border-radius: 999px;
+}
+[data-tone="round"] .nav-item,
+[data-tone="round"] .filter-item {
+  border-radius: 999px;
+}
+
+/* 다크 모드 (확장 단계 프리뷰) */
+[data-theme="dark"] {
+  --bg: #0f1410;
+  --bg-elevated: #1a201c;
+  --bg-soft: #232b25;
+  --border: #2f372f;
+  --border-strong: #404840;
+  --text: #e5e8e3;
+  --text-muted: #9ba39c;
+  --text-faint: #6d756e;
+  --accent: #6ba87a;
+  --accent-soft: #1f3526;
+  --shadow-sm: 0 1px 2px rgba(0,0,0,0.3);
+  --shadow: 0 2px 8px rgba(0,0,0,0.4);
+  --shadow-lg: 0 8px 24px rgba(0,0,0,0.5);
+}
+
+* { box-sizing: border-box; margin: 0; padding: 0; }
+
+html, body {
+  background: var(--bg);
+  color: var(--text);
+  font-family: var(--font-body);
+  font-size: 14px;
+  line-height: 1.6;
+  -webkit-font-smoothing: antialiased;
+  transition: background var(--transition), color var(--transition);
+}
+
+button { font-family: inherit; cursor: pointer; border: none; background: none; color: inherit; }
+input, textarea { font-family: inherit; }
+a { color: inherit; text-decoration: none; }
+
+/* ===== 전역 레이아웃 ===== */
+.app { display: flex; min-height: 100vh; flex-direction: column; }
+
+/* 톤 토글 바 - 시연용 */
+.tone-bar {
+  position: fixed;
+  bottom: 20px;
+  right: 20px;
+  z-index: 1000;
+  background: var(--bg-elevated);
+  border: 1px solid var(--border);
+  border-radius: 999px;
+  padding: 6px;
+  display: flex;
+  gap: 4px;
+  box-shadow: var(--shadow-lg);
+  font-size: 12px;
+}
+.tone-bar button {
+  padding: 6px 12px;
+  border-radius: 999px;
+  color: var(--text-muted);
+  transition: all var(--transition);
+  font-weight: 500;
+}
+.tone-bar button.active {
+  background: var(--accent);
+  color: white;
+}
+.tone-bar .divider {
+  width: 1px;
+  background: var(--border);
+  margin: 4px 2px;
+}
+
+/* ===== 로그인 화면 ===== */
+.login-screen {
+  min-height: 100vh;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 24px;
+  background: var(--bg);
+  background-image:
+    radial-gradient(circle at 20% 30%, var(--accent-soft) 0%, transparent 40%),
+    radial-gradient(circle at 80% 70%, var(--info-soft) 0%, transparent 40%);
+}
+.login-card {
+  background: var(--bg-elevated);
+  border: 1px solid var(--border);
+  border-radius: calc(var(--radius) * 1.5);
+  padding: 48px;
+  max-width: 440px;
+  width: 100%;
+  box-shadow: var(--shadow-lg);
+}
+.login-brand {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  margin-bottom: 32px;
+}
+.brand-mark {
+  width: 40px;
+  height: 40px;
+  border-radius: var(--radius-sm);
+  background: var(--accent);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  color: white;
+  font-weight: 800;
+  font-size: 18px;
+  letter-spacing: -0.02em;
+}
+.brand-name {
+  font-size: 18px;
+  font-weight: 700;
+  letter-spacing: -0.02em;
+}
+.brand-tagline {
+  font-size: 12px;
+  color: var(--text-muted);
+  margin-top: 2px;
+}
+.login-title {
+  font-size: 28px;
+  font-weight: 700;
+  letter-spacing: -0.03em;
+  margin-bottom: 8px;
+  line-height: 1.2;
+}
+.login-subtitle {
+  color: var(--text-muted);
+  margin-bottom: 32px;
+  font-size: 14px;
+}
+.google-btn {
+  width: 100%;
+  background: var(--bg-elevated);
+  border: 1.5px solid var(--border-strong);
+  border-radius: var(--radius);
+  padding: 14px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 12px;
+  font-weight: 600;
+  font-size: 14px;
+  transition: all var(--transition);
+}
+.google-btn:hover {
+  border-color: var(--text);
+  transform: translateY(-1px);
+  box-shadow: var(--shadow);
+}
+.google-btn svg { width: 18px; height: 18px; }
+.consent-area {
+  margin-top: 20px;
+  padding: 16px;
+  background: var(--bg-soft);
+  border-radius: var(--radius-sm);
+  font-size: 12px;
+  color: var(--text-muted);
+  line-height: 1.6;
+}
+.consent-area label {
+  display: flex;
+  gap: 8px;
+  align-items: flex-start;
+  margin-bottom: 8px;
+  cursor: pointer;
+}
+.consent-area label:last-child { margin-bottom: 0; }
+.consent-area input[type="checkbox"] { margin-top: 3px; accent-color: var(--accent); }
+.consent-area a { color: var(--accent); text-decoration: underline; }
+.minor-notice {
+  margin-top: 16px;
+  padding: 12px;
+  background: var(--warn-soft);
+  border-left: 3px solid var(--warn);
+  border-radius: var(--radius-sm);
+  font-size: 12px;
+  color: var(--warn);
+}
+.login-footer {
+  text-align: center;
+  margin-top: 24px;
+  font-size: 11px;
+  color: var(--text-faint);
+}
+
+/* ===== 메인 앱 레이아웃 ===== */
+.app-shell { display: flex; flex: 1; min-height: 100vh; }
+
+/* 사이드바 */
+.sidebar {
+  width: 240px;
+  background: var(--bg-elevated);
+  border-right: 1px solid var(--border);
+  padding: 20px 12px;
+  display: flex;
+  flex-direction: column;
+  position: sticky;
+  top: 0;
+  height: 100vh;
+}
+.sidebar-brand {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 0 12px 24px 12px;
+  margin-bottom: 8px;
+  border-bottom: 1px solid var(--border);
+}
+.sidebar-brand .brand-mark {
+  width: 32px;
+  height: 32px;
+  font-size: 14px;
+}
+.sidebar-brand .brand-name { font-size: 15px; }
+.nav-section {
+  padding: 16px 0 8px 0;
+}
+.nav-label {
+  font-size: 10px;
+  font-weight: 600;
+  color: var(--text-faint);
+  text-transform: uppercase;
+  letter-spacing: 0.08em;
+  padding: 0 12px;
+  margin-bottom: 6px;
+}
+.nav-item {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 9px 12px;
+  border-radius: var(--radius-sm);
+  font-size: 13px;
+  font-weight: 500;
+  color: var(--text-muted);
+  cursor: pointer;
+  transition: all var(--transition);
+  margin-bottom: 1px;
+  width: 100%;
+  text-align: left;
+}
+.nav-item:hover { background: var(--bg-soft); color: var(--text); }
+.nav-item.active { background: var(--accent-soft); color: var(--accent-strong); font-weight: 600; }
+[data-theme="dark"] .nav-item.active { color: var(--accent); }
+.nav-icon { width: 16px; height: 16px; flex-shrink: 0; }
+.nav-badge {
+  margin-left: auto;
+  background: var(--accent);
+  color: white;
+  font-size: 10px;
+  font-weight: 700;
+  padding: 2px 6px;
+  border-radius: 999px;
+  min-width: 18px;
+  text-align: center;
+}
+.nav-item.active .nav-badge { background: var(--accent-strong); }
+
+.sidebar-bottom {
+  margin-top: auto;
+  padding: 12px;
+  border-top: 1px solid var(--border);
+}
+.user-chip {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 8px;
+  border-radius: var(--radius-sm);
+  cursor: pointer;
+  transition: background var(--transition);
+}
+.user-chip:hover { background: var(--bg-soft); }
+.user-avatar {
+  width: 28px;
+  height: 28px;
+  border-radius: 50%;
+  background: linear-gradient(135deg, var(--accent), var(--accent-strong));
+  color: white;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  font-weight: 700;
+  font-size: 11px;
+}
+.user-info { font-size: 12px; line-height: 1.3; }
+.user-name { font-weight: 600; }
+.user-mail { color: var(--text-faint); font-size: 11px; }
+
+/* 메인 영역 */
+.main {
+  flex: 1;
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+}
+.topbar {
+  display: flex;
+  align-items: center;
+  gap: 16px;
+  padding: 14px 28px;
+  background: var(--bg-elevated);
+  border-bottom: 1px solid var(--border);
+  position: sticky;
+  top: 0;
+  z-index: 50;
+  backdrop-filter: blur(8px);
+}
+.search-bar {
+  flex: 1;
+  max-width: 480px;
+  position: relative;
+}
+.search-bar input {
+  width: 100%;
+  padding: 9px 12px 9px 36px;
+  background: var(--bg-soft);
+  border: 1px solid transparent;
+  border-radius: var(--radius-sm);
+  font-size: 13px;
+  color: var(--text);
+  transition: all var(--transition);
+}
+.search-bar input:focus {
+  outline: none;
+  background: var(--bg-elevated);
+  border-color: var(--accent);
+  box-shadow: 0 0 0 3px var(--accent-soft);
+}
+.search-bar input::placeholder { color: var(--text-faint); }
+.search-icon {
+  position: absolute;
+  left: 12px;
+  top: 50%;
+  transform: translateY(-50%);
+  width: 14px;
+  height: 14px;
+  color: var(--text-faint);
+}
+.topbar-actions {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin-left: auto;
+}
+.icon-btn {
+  width: 34px;
+  height: 34px;
+  border-radius: var(--radius-sm);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  color: var(--text-muted);
+  transition: all var(--transition);
+  position: relative;
+}
+.icon-btn:hover { background: var(--bg-soft); color: var(--text); }
+.icon-btn svg { width: 16px; height: 16px; }
+.icon-btn .dot {
+  position: absolute;
+  top: 7px;
+  right: 7px;
+  width: 6px;
+  height: 6px;
+  background: var(--warn);
+  border-radius: 50%;
+  border: 2px solid var(--bg-elevated);
+}
+
+/* 페이지 콘텐츠 */
+.page {
+  padding: 28px;
+  flex: 1;
+}
+.page-header { margin-bottom: 24px; }
+.page-title {
+  font-size: 24px;
+  font-weight: 700;
+  letter-spacing: -0.02em;
+  margin-bottom: 4px;
+}
+.page-subtitle {
+  color: var(--text-muted);
+  font-size: 13px;
+}
+
+/* ===== 대시보드 ===== */
+.dashboard-grid {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 16px;
+}
+.stat-row {
+  grid-column: 1 / -1;
+  display: grid;
+  grid-template-columns: repeat(4, 1fr);
+  gap: 12px;
+  margin-bottom: 8px;
+}
+.stat-card {
+  background: var(--bg-elevated);
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+  padding: 16px;
+  transition: all var(--transition);
+}
+.stat-card:hover { border-color: var(--border-strong); transform: translateY(-1px); }
+.stat-label {
+  font-size: 11px;
+  color: var(--text-muted);
+  font-weight: 500;
+  text-transform: uppercase;
+  letter-spacing: 0.04em;
+  margin-bottom: 6px;
+}
+.stat-value {
+  font-size: 26px;
+  font-weight: 700;
+  letter-spacing: -0.02em;
+  font-family: var(--font-display);
+}
+.stat-meta {
+  font-size: 11px;
+  color: var(--text-faint);
+  margin-top: 4px;
+}
+.stat-card.urgent .stat-value { color: var(--warn); }
+.stat-card.good .stat-value { color: var(--accent); }
+
+.card {
+  background: var(--bg-elevated);
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+  padding: 20px;
+}
+.card-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  margin-bottom: 16px;
+}
+.card-title {
+  font-size: 14px;
+  font-weight: 700;
+  letter-spacing: -0.01em;
+}
+.card-link {
+  font-size: 12px;
+  color: var(--text-muted);
+  font-weight: 500;
+  transition: color var(--transition);
+}
+.card-link:hover { color: var(--accent); }
+
+/* 다가오는 일정 */
+.event-list { display: flex; flex-direction: column; gap: 8px; }
+.event-item {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding: 10px 12px;
+  background: var(--bg-soft);
+  border-radius: var(--radius-sm);
+  cursor: pointer;
+  transition: all var(--transition);
+  border-left: 3px solid var(--border);
+}
+.event-item:hover { background: var(--accent-soft); transform: translateX(2px); }
+.event-item.urgent { border-left-color: var(--warn); }
+.event-item.today { border-left-color: var(--accent); }
+.event-date {
+  font-family: var(--font-mono);
+  font-size: 11px;
+  font-weight: 600;
+  color: var(--text-muted);
+  min-width: 52px;
+}
+.event-info { flex: 1; min-width: 0; }
+.event-title {
+  font-size: 13px;
+  font-weight: 600;
+  line-height: 1.3;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.event-subject {
+  font-size: 11px;
+  color: var(--text-muted);
+  margin-top: 2px;
+}
+.event-tag {
+  font-size: 10px;
+  padding: 2px 6px;
+  border-radius: 4px;
+  font-weight: 600;
+  background: var(--accent-soft);
+  color: var(--accent-strong);
+}
+[data-theme="dark"] .event-tag { color: var(--accent); }
+.event-tag.exam { background: var(--warn-soft); color: var(--warn); }
+.event-tag.notice { background: var(--info-soft); color: var(--info); }
+
+/* 알림판 */
+.notif-list { display: flex; flex-direction: column; gap: 6px; }
+.notif-item {
+  display: flex;
+  gap: 10px;
+  padding: 10px;
+  border-radius: var(--radius-sm);
+  cursor: pointer;
+  transition: background var(--transition);
+}
+.notif-item:hover { background: var(--bg-soft); }
+.notif-dot {
+  width: 6px;
+  height: 6px;
+  border-radius: 50%;
+  background: var(--accent);
+  margin-top: 8px;
+  flex-shrink: 0;
+}
+.notif-dot.warn { background: var(--warn); }
+.notif-dot.info { background: var(--info); }
+.notif-content { flex: 1; min-width: 0; }
+.notif-title {
+  font-size: 12px;
+  font-weight: 600;
+  margin-bottom: 2px;
+}
+.notif-meta {
+  font-size: 11px;
+  color: var(--text-faint);
+}
+
+/* 미니 캘린더 */
+.mini-cal {
+  display: grid;
+  grid-template-columns: repeat(7, 1fr);
+  gap: 2px;
+}
+.mini-cal-day {
+  aspect-ratio: 1;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  font-size: 12px;
+  border-radius: var(--radius-sm);
+  cursor: pointer;
+  transition: all var(--transition);
+  position: relative;
+  color: var(--text);
+}
+.mini-cal-day.head {
+  font-size: 10px;
+  font-weight: 600;
+  color: var(--text-faint);
+  cursor: default;
+}
+.mini-cal-day:not(.head):hover { background: var(--bg-soft); }
+.mini-cal-day.has-event { font-weight: 700; }
+.mini-cal-day.has-event::after {
+  content: '';
+  position: absolute;
+  bottom: 4px;
+  width: 4px;
+  height: 4px;
+  background: var(--accent);
+  border-radius: 50%;
+}
+.mini-cal-day.has-event.urgent::after { background: var(--warn); }
+.mini-cal-day.today {
+  background: var(--accent);
+  color: white;
+  font-weight: 700;
+}
+.mini-cal-day.today.has-event::after { background: white; }
+.mini-cal-day.dim { color: var(--text-faint); }
+
+/* ===== 메일 화면 ===== */
+.mail-layout {
+  display: grid;
+  grid-template-columns: 200px 1fr;
+  gap: 20px;
+  height: calc(100vh - 140px);
+}
+.mail-filters {
+  background: var(--bg-elevated);
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+  padding: 16px 8px;
+  overflow-y: auto;
+}
+.filter-group { margin-bottom: 16px; }
+.filter-group:last-child { margin-bottom: 0; }
+.filter-label {
+  font-size: 10px;
+  font-weight: 600;
+  color: var(--text-faint);
+  text-transform: uppercase;
+  letter-spacing: 0.08em;
+  padding: 0 12px;
+  margin-bottom: 8px;
+}
+.filter-item {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 7px 12px;
+  border-radius: var(--radius-sm);
+  font-size: 12px;
+  font-weight: 500;
+  color: var(--text-muted);
+  cursor: pointer;
+  transition: background var(--transition);
+  width: 100%;
+  text-align: left;
+}
+.filter-item:hover { background: var(--bg-soft); color: var(--text); }
+.filter-item.active { background: var(--accent-soft); color: var(--accent-strong); }
+[data-theme="dark"] .filter-item.active { color: var(--accent); }
+.filter-count {
+  margin-left: auto;
+  font-size: 10px;
+  font-family: var(--font-mono);
+  color: var(--text-faint);
+}
+.filter-color {
+  width: 8px;
+  height: 8px;
+  border-radius: 2px;
+  flex-shrink: 0;
+}
+
+.mail-main {
+  background: var(--bg-elevated);
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+  overflow: hidden;
+  display: flex;
+  flex-direction: column;
+}
+.mail-toolbar {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 12px 16px;
+  border-bottom: 1px solid var(--border);
+  font-size: 12px;
+}
+.sort-btn {
+  padding: 5px 10px;
+  border-radius: var(--radius-sm);
+  font-size: 12px;
+  color: var(--text-muted);
+  font-weight: 500;
+  transition: all var(--transition);
+}
+.sort-btn:hover { background: var(--bg-soft); }
+.sort-btn.active { background: var(--bg-soft); color: var(--text); }
+.mail-list {
+  flex: 1;
+  overflow-y: auto;
+}
+.mail-item {
+  display: grid;
+  grid-template-columns: 18px 130px 1fr auto auto;
+  gap: 12px;
+  padding: 14px 16px;
+  border-bottom: 1px solid var(--border);
+  cursor: pointer;
+  transition: background var(--transition);
+  align-items: center;
+}
+.mail-due-badge {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  font-size: 11px;
+  font-family: var(--font-mono);
+  font-weight: 600;
+  padding: 3px 8px;
+  background: var(--accent-soft);
+  color: var(--accent-strong);
+  border-radius: 4px;
+  white-space: nowrap;
+}
+[data-theme="dark"] .mail-due-badge { color: var(--accent); }
+.mail-due-badge.urgent { background: var(--warn-soft); color: var(--warn); }
+.mail-due-badge svg { width: 10px; height: 10px; flex-shrink: 0; }
+.mail-due-empty { width: 1px; } /* 정렬 유지용 */
+.mail-item.done {
+  opacity: 0.7;
+}
+.mail-item.done .mail-subject {
+  text-decoration: line-through;
+  color: var(--text-muted);
+  font-weight: 400;
+}
+.mail-item:hover { background: var(--bg-soft); }
+.mail-item.unread { background: var(--accent-soft); }
+[data-theme="dark"] .mail-item.unread { background: var(--bg-soft); }
+.mail-item.unread .mail-subject { font-weight: 700; }
+.mail-icons {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  align-items: center;
+}
+.mail-icons svg { width: 12px; height: 12px; }
+.mail-icons .reply-needed { color: var(--warn); }
+.mail-icons .has-assignment { color: var(--accent); }
+.mail-from {
+  font-size: 12px;
+  font-weight: 600;
+  color: var(--text);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.mail-subject-line { min-width: 0; }
+.mail-subject {
+  font-size: 13px;
+  font-weight: 500;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.mail-preview {
+  font-size: 12px;
+  color: var(--text-muted);
+  margin-top: 2px;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.mail-time {
+  font-size: 11px;
+  color: var(--text-faint);
+  font-family: var(--font-mono);
+  white-space: nowrap;
+}
+
+/* 메일 상세 */
+.mail-detail {
+  position: fixed;
+  top: 0;
+  right: 0;
+  bottom: 0;
+  width: 560px;
+  background: var(--bg-elevated);
+  border-left: 1px solid var(--border);
+  z-index: 100;
+  display: flex;
+  flex-direction: column;
+  box-shadow: var(--shadow-lg);
+  transform: translateX(100%);
+  transition: transform 280ms cubic-bezier(0.4, 0, 0.2, 1);
+}
+.mail-detail.open { transform: translateX(0); }
+.mail-detail-header {
+  padding: 20px 24px 16px;
+  border-bottom: 1px solid var(--border);
+  display: flex;
+  align-items: flex-start;
+  gap: 12px;
+}
+.mail-detail-close {
+  width: 28px;
+  height: 28px;
+  border-radius: var(--radius-sm);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  color: var(--text-muted);
+  flex-shrink: 0;
+}
+.mail-detail-close:hover { background: var(--bg-soft); }
+.mail-detail-meta { flex: 1; min-width: 0; }
+.mail-detail-subject {
+  font-size: 18px;
+  font-weight: 700;
+  letter-spacing: -0.01em;
+  margin-bottom: 8px;
+  line-height: 1.3;
+}
+.mail-detail-from {
+  font-size: 12px;
+  color: var(--text-muted);
+}
+.mail-detail-from strong { color: var(--text); font-weight: 600; }
+.mail-detail-extracted {
+  margin: 16px 24px;
+  padding: 14px 16px;
+  background: var(--accent-soft);
+  border-radius: var(--radius-sm);
+  border-left: 3px solid var(--accent);
+}
+.extracted-label {
+  font-size: 10px;
+  font-weight: 700;
+  color: var(--accent-strong);
+  text-transform: uppercase;
+  letter-spacing: 0.08em;
+  margin-bottom: 4px;
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+[data-theme="dark"] .extracted-label { color: var(--accent); }
+.extracted-title {
+  font-size: 14px;
+  font-weight: 600;
+  margin-bottom: 4px;
+}
+.extracted-time {
+  font-size: 12px;
+  color: var(--text-muted);
+  font-family: var(--font-mono);
+}
+.extracted-actions {
+  margin-top: 10px;
+  display: flex;
+  gap: 8px;
+}
+.btn-mini {
+  padding: 5px 10px;
+  border-radius: var(--radius-sm);
+  font-size: 11px;
+  font-weight: 600;
+  background: var(--bg-elevated);
+  border: 1px solid var(--border);
+  color: var(--text);
+}
+.btn-mini:hover { border-color: var(--accent); color: var(--accent); }
+.mail-detail-body {
+  padding: 0 24px 20px;
+  font-size: 14px;
+  line-height: 1.7;
+  color: var(--text);
+  flex: 1;
+  overflow-y: auto;
+}
+.mail-detail-body p { margin-bottom: 12px; }
+.mail-detail-actions {
+  padding: 16px 24px;
+  border-top: 1px solid var(--border);
+  display: flex;
+  gap: 8px;
+}
+.btn {
+  padding: 9px 16px;
+  border-radius: var(--radius-sm);
+  font-size: 13px;
+  font-weight: 600;
+  transition: all var(--transition);
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+}
+.btn-primary {
+  background: var(--accent);
+  color: white;
+}
+.btn-primary:hover { background: var(--accent-strong); }
+.btn-ghost {
+  background: var(--bg-soft);
+  color: var(--text);
+}
+.btn-ghost:hover { background: var(--border); }
+
+.mail-overlay {
+  position: fixed;
+  inset: 0;
+  background: rgba(0,0,0,0.2);
+  z-index: 99;
+  opacity: 0;
+  pointer-events: none;
+  transition: opacity 200ms;
+}
+.mail-overlay.open { opacity: 1; pointer-events: auto; }
+
+/* ===== 캘린더 ===== */
+.cal-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  margin-bottom: 20px;
+}
+.cal-nav {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+.cal-month {
+  font-size: 22px;
+  font-weight: 700;
+  letter-spacing: -0.02em;
+  min-width: 140px;
+}
+.cal-grid {
+  background: var(--bg-elevated);
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+  overflow: hidden;
+}
+.cal-weekdays {
+  display: grid;
+  grid-template-columns: repeat(7, 1fr);
+  background: var(--bg-soft);
+  border-bottom: 1px solid var(--border);
+}
+.cal-weekday {
+  padding: 10px;
+  font-size: 11px;
+  font-weight: 700;
+  color: var(--text-muted);
+  text-align: center;
+  text-transform: uppercase;
+  letter-spacing: 0.06em;
+}
+.cal-weekday.sun { color: var(--warn); }
+.cal-days {
+  display: grid;
+  grid-template-columns: repeat(7, 1fr);
+}
+.cal-day {
+  min-height: 100px;
+  padding: 8px;
+  border-right: 1px solid var(--border);
+  border-bottom: 1px solid var(--border);
+  cursor: pointer;
+  transition: background var(--transition);
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+.cal-day:nth-child(7n) { border-right: none; }
+.cal-day:hover { background: var(--bg-soft); }
+.cal-day.dim { background: var(--bg-soft); }
+.cal-day.dim .cal-day-num { color: var(--text-faint); }
+.cal-day-num {
+  font-size: 13px;
+  font-weight: 600;
+  color: var(--text);
+}
+.cal-day.today .cal-day-num {
+  background: var(--accent);
+  color: white;
+  width: 24px;
+  height: 24px;
+  border-radius: 50%;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+.cal-event {
+  font-size: 10px;
+  font-weight: 600;
+  padding: 3px 6px;
+  border-radius: 4px;
+  background: var(--accent-soft);
+  color: var(--accent-strong);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  cursor: pointer;
+}
+[data-theme="dark"] .cal-event { color: var(--accent); }
+.cal-event.exam { background: var(--warn-soft); color: var(--warn); }
+.cal-event.notice { background: var(--info-soft); color: var(--info); }
+
+/* ===== 과제 화면 ===== */
+.assignment-groups { display: flex; flex-direction: column; gap: 16px; }
+.assignment-group {
+  background: var(--bg-elevated);
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+  overflow: hidden;
+}
+.assignment-group-header {
+  padding: 12px 16px;
+  background: var(--bg-soft);
+  border-bottom: 1px solid var(--border);
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+.subject-dot {
+  width: 10px;
+  height: 10px;
+  border-radius: 3px;
+}
+.subject-name {
+  font-size: 13px;
+  font-weight: 700;
+}
+.subject-meta {
+  margin-left: auto;
+  font-size: 11px;
+  color: var(--text-muted);
+}
+.assignment-item {
+  display: grid;
+  grid-template-columns: 24px 1fr auto auto auto;
+  gap: 12px;
+  padding: 14px 16px;
+  align-items: center;
+  border-bottom: 1px solid var(--border);
+  transition: background var(--transition);
+}
+.assignment-item:last-child { border-bottom: none; }
+.assignment-item:hover { background: var(--bg-soft); }
+.assignment-link, .assignment-link-edit, .assignment-link-add {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 4px;
+  width: 26px;
+  height: 26px;
+  border-radius: var(--radius-sm);
+  color: var(--text-muted);
+  background: transparent;
+  border: 1px solid transparent;
+  transition: all var(--transition);
+  cursor: pointer;
+}
+.assignment-link:hover { background: var(--accent-soft); color: var(--accent-strong); }
+[data-theme="dark"] .assignment-link:hover { color: var(--accent); }
+.assignment-link-edit:hover, .assignment-link-add:hover {
+  background: var(--bg-soft);
+  color: var(--text);
+  border-color: var(--border);
+}
+.assignment-link svg, .assignment-link-edit svg, .assignment-link-add svg {
+  width: 12px; height: 12px;
+}
+.assignment-link-add {
+  width: auto;
+  padding: 4px 8px;
+  font-size: 11px;
+  font-weight: 500;
+  color: var(--text-faint);
+  border: 1px dashed var(--border-strong);
+}
+.assignment-link-add:hover {
+  color: var(--accent);
+  border-color: var(--accent);
+  border-style: solid;
+}
+.assignment-checkbox {
+  width: 18px;
+  height: 18px;
+  border: 1.5px solid var(--border-strong);
+  border-radius: 4px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  transition: all var(--transition);
+}
+.assignment-checkbox.done {
+  background: var(--accent);
+  border-color: var(--accent);
+}
+.assignment-checkbox.done svg { color: white; }
+.assignment-checkbox svg { width: 12px; height: 12px; opacity: 0; }
+.assignment-checkbox.done svg { opacity: 1; }
+.assignment-info { min-width: 0; }
+.assignment-title {
+  font-size: 13px;
+  font-weight: 600;
+  margin-bottom: 2px;
+}
+.assignment-item.done .assignment-title {
+  text-decoration: line-through;
+  color: var(--text-muted);
+}
+.assignment-source {
+  font-size: 11px;
+  color: var(--text-faint);
+}
+.assignment-due {
+  font-size: 11px;
+  font-family: var(--font-mono);
+  font-weight: 600;
+  color: var(--text-muted);
+  padding: 3px 8px;
+  background: var(--bg-soft);
+  border-radius: 4px;
+  white-space: nowrap;
+}
+.assignment-due.urgent { color: var(--warn); background: var(--warn-soft); }
+.assignment-status {
+  font-size: 10px;
+  font-weight: 700;
+  padding: 3px 7px;
+  border-radius: 4px;
+  background: var(--warn-soft);
+  color: var(--warn);
+  text-transform: uppercase;
+  letter-spacing: 0.04em;
+  white-space: nowrap;
+  flex-shrink: 0;
+}
+.assignment-item.done .assignment-status {
+  background: var(--accent-soft);
+  color: var(--accent-strong);
+}
+[data-theme="dark"] .assignment-item.done .assignment-status { color: var(--accent); }
+/* 좁은 화면: 상태 칸 숨기고 마감일만 */
+@media (max-width: 900px) {
+  .assignment-item { grid-template-columns: 24px 1fr auto auto; }
+  .assignment-status { display: none; }
+}
+@media (max-width: 600px) {
+  .assignment-item { grid-template-columns: 24px 1fr auto; gap: 8px; padding: 12px; }
+  .assignment-link, .assignment-link-edit, .assignment-link-add { display: none; }
+}
+
+/* ===== 알림판 ===== */
+.notif-page-list { display: flex; flex-direction: column; gap: 8px; }
+.notif-page-item {
+  background: var(--bg-elevated);
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+  padding: 14px 18px;
+  display: flex;
+  gap: 14px;
+  cursor: pointer;
+  transition: all var(--transition);
+  align-items: center;
+}
+.notif-page-item:hover { border-color: var(--border-strong); transform: translateY(-1px); box-shadow: var(--shadow); }
+.notif-page-item.done {
+  opacity: 0.65;
+}
+.notif-page-item.done .notif-page-title {
+  text-decoration: line-through;
+  color: var(--text-muted);
+}
+.notif-check {
+  width: 22px;
+  height: 22px;
+  border: 1.5px solid var(--border-strong);
+  border-radius: 6px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  cursor: pointer;
+  transition: all var(--transition);
+  flex-shrink: 0;
+}
+.notif-check:hover { border-color: var(--accent); }
+.notif-check svg { width: 12px; height: 12px; opacity: 0; color: white; }
+.notif-check.checked {
+  background: var(--accent);
+  border-color: var(--accent);
+}
+.notif-check.checked svg { opacity: 1; }
+.notif-icon {
+  width: 36px;
+  height: 36px;
+  border-radius: var(--radius-sm);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  flex-shrink: 0;
+  background: var(--accent-soft);
+  color: var(--accent-strong);
+}
+[data-theme="dark"] .notif-icon { color: var(--accent); }
+.notif-icon.warn { background: var(--warn-soft); color: var(--warn); }
+.notif-icon.info { background: var(--info-soft); color: var(--info); }
+.notif-icon svg { width: 16px; height: 16px; }
+.notif-body { flex: 1; min-width: 0; }
+.notif-page-title {
+  font-size: 13px;
+  font-weight: 600;
+  margin-bottom: 2px;
+}
+.notif-page-desc {
+  font-size: 12px;
+  color: var(--text-muted);
+}
+.notif-time {
+  font-size: 11px;
+  color: var(--text-faint);
+  font-family: var(--font-mono);
+  white-space: nowrap;
+}
+
+/* 설정 탭 콘텐츠 */
+.settings-tab { display: none; }
+.settings-tab.active { display: block; animation: fadeIn 200ms ease-out; }
+
+/* ===== 검색 결과 ===== */
+.search-section { margin-bottom: 28px; }
+.search-section-header {
+  display: flex;
+  align-items: baseline;
+  gap: 10px;
+  margin-bottom: 12px;
+  padding-bottom: 8px;
+  border-bottom: 1px solid var(--border);
+}
+.search-section-title {
+  font-size: 13px;
+  font-weight: 700;
+  letter-spacing: -0.01em;
+  text-transform: uppercase;
+}
+.search-section-count {
+  font-size: 11px;
+  color: var(--text-faint);
+  font-family: var(--font-mono);
+}
+.search-result {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  padding: 12px 14px;
+  border-radius: var(--radius-sm);
+  cursor: pointer;
+  transition: background var(--transition);
+  border-bottom: 1px solid var(--border);
+}
+.search-result:hover { background: var(--bg-soft); }
+.search-result:last-child { border-bottom: none; }
+.search-result-icon {
+  width: 30px;
+  height: 30px;
+  border-radius: var(--radius-sm);
+  background: var(--bg-soft);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  color: var(--text-muted);
+  flex-shrink: 0;
+}
+.search-result-icon svg { width: 14px; height: 14px; }
+.search-result-body { flex: 1; min-width: 0; }
+.search-result-title {
+  font-size: 13px;
+  font-weight: 600;
+  margin-bottom: 2px;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.search-result-meta {
+  font-size: 11px;
+  color: var(--text-muted);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.search-result mark {
+  background: #fef08a;
+  color: #713f12;
+  padding: 0 2px;
+  border-radius: 2px;
+  font-weight: 700;
+}
+[data-theme="dark"] .search-result mark { background: #854d0e; color: #fef9c3; }
+.search-empty {
+  text-align: center;
+  padding: 60px 20px;
+  color: var(--text-muted);
+}
+
+/* ===== 답장 작성 ===== */
+.compose-area {
+  border-top: 1px solid var(--border);
+  padding: 16px 24px;
+  background: var(--bg-soft);
+}
+.compose-area.hidden { display: none; }
+.compose-header {
+  font-size: 12px;
+  color: var(--text-muted);
+  margin-bottom: 8px;
+}
+.compose-header strong { color: var(--text); font-weight: 600; }
+.compose-textarea {
+  width: 100%;
+  min-height: 100px;
+  background: var(--bg-elevated);
+  border: 1px solid var(--border);
+  border-radius: var(--radius-sm);
+  padding: 10px 12px;
+  font-size: 13px;
+  color: var(--text);
+  resize: vertical;
+  line-height: 1.6;
+}
+.compose-textarea:focus {
+  outline: none;
+  border-color: var(--accent);
+  box-shadow: 0 0 0 3px var(--accent-soft);
+}
+.compose-actions {
+  display: flex;
+  gap: 8px;
+  margin-top: 10px;
+  align-items: center;
+}
+.compose-note {
+  font-size: 11px;
+  color: var(--text-faint);
+  margin-left: auto;
+}
+
+/* ===== 추출 일정 카드 강조 ===== */
+.mail-detail-extracted {
+  position: relative;
+  overflow: hidden;
+}
+.mail-detail-extracted::before {
+  content: '';
+  position: absolute;
+  top: -20px;
+  right: -20px;
+  width: 80px;
+  height: 80px;
+  background: radial-gradient(circle, var(--accent) 0%, transparent 70%);
+  opacity: 0.08;
+  border-radius: 50%;
+}
+.extracted-hint {
+  font-size: 11px;
+  color: var(--text-muted);
+  margin-top: 8px;
+  padding-top: 8px;
+  border-top: 1px dashed var(--border);
+  font-style: italic;
+}
+
+/* ===== 완료된 과제 섹션 ===== */
+.completed-section {
+  margin-top: 24px;
+}
+.completed-header {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 10px 14px;
+  background: var(--bg-soft);
+  border-radius: var(--radius-sm);
+  cursor: pointer;
+  font-size: 13px;
+  font-weight: 600;
+  color: var(--text-muted);
+  user-select: none;
+  transition: background var(--transition);
+}
+.completed-header:hover { background: var(--border); }
+.completed-chevron {
+  width: 14px;
+  height: 14px;
+  transition: transform var(--transition);
+}
+.completed-section.collapsed .completed-chevron { transform: rotate(-90deg); }
+.completed-section.collapsed .completed-list { display: none; }
+.completed-count {
+  margin-left: auto;
+  font-family: var(--font-mono);
+  font-size: 11px;
+  color: var(--text-faint);
+}
+.completed-list {
+  background: var(--bg-elevated);
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+  margin-top: 8px;
+  overflow: hidden;
+}
+.notif-completed-list {
+  padding: 8px;
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  background: var(--bg-elevated);
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+  margin-top: 8px;
+}
+.completed-section.collapsed .notif-completed-list { display: none; }
+
+
+.failed-banner {
+  background: var(--warn-soft);
+  border: 1px solid var(--warn);
+  border-radius: var(--radius);
+  padding: 14px 18px;
+  margin-bottom: 16px;
+  font-size: 13px;
+  color: var(--warn);
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+.failed-banner svg { flex-shrink: 0; }
+.failed-item {
+  background: var(--bg-elevated);
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+  padding: 14px 18px;
+  margin-bottom: 8px;
+}
+.failed-from {
+  font-size: 12px;
+  font-weight: 600;
+  color: var(--text-muted);
+  margin-bottom: 4px;
+}
+.failed-subject {
+  font-size: 14px;
+  font-weight: 600;
+  margin-bottom: 8px;
+}
+.failed-snippet {
+  font-size: 12px;
+  color: var(--text-muted);
+  margin-bottom: 12px;
+  padding: 8px 10px;
+  background: var(--bg-soft);
+  border-radius: var(--radius-sm);
+  border-left: 2px solid var(--warn);
+  line-height: 1.5;
+}
+.failed-actions { display: flex; gap: 6px; }
+
+/* ===== 설정 ===== */
+.settings-grid {
+  display: grid;
+  grid-template-columns: 180px 1fr;
+  gap: 24px;
+  max-width: 100%;
+}
+@media (max-width: 900px) {
+  .settings-grid { grid-template-columns: 1fr; }
+}
+.settings-nav {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  position: sticky;
+  top: 70px;
+  height: fit-content;
+}
+@media (max-width: 900px) {
+  .settings-nav {
+    flex-direction: row;
+    overflow-x: auto;
+    position: static;
+    border-bottom: 1px solid var(--border);
+    padding-bottom: 8px;
+  }
+  .settings-nav button { white-space: nowrap; flex-shrink: 0; }
+}
+.settings-nav button {
+  text-align: left;
+  padding: 9px 12px;
+  border-radius: var(--radius-sm);
+  font-size: 13px;
+  color: var(--text-muted);
+  font-weight: 500;
+}
+.settings-nav button.active { background: var(--bg-soft); color: var(--text); font-weight: 600; }
+.settings-section {
+  background: var(--bg-elevated);
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+  padding: 24px 28px;
+}
+.settings-section h3 {
+  font-size: 15px;
+  font-weight: 700;
+  margin-bottom: 4px;
+}
+.settings-section .desc {
+  font-size: 12px;
+  color: var(--text-muted);
+  margin-bottom: 16px;
+}
+.settings-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 16px;
+  padding: 16px 0;
+  border-top: 1px solid var(--border);
+}
+.settings-row:first-of-type { border-top: none; padding-top: 4px; }
+.row-info {
+  flex: 1;
+  min-width: 0;
+}
+.row-info h4 {
+  font-size: 13px;
+  font-weight: 600;
+  margin-bottom: 2px;
+}
+.row-info p {
+  font-size: 12px;
+  color: var(--text-muted);
+  line-height: 1.5;
+}
+.row-control {
+  flex-shrink: 0;
+  display: flex;
+  gap: 6px;
+  align-items: center;
+}
+/* 좁은 화면에서 컨트롤이 다음 줄로 */
+@media (max-width: 600px) {
+  .settings-row { flex-direction: column; align-items: flex-start; gap: 10px; }
+  .row-control { width: 100%; }
+}
+.toggle {
+  width: 38px;
+  height: 22px;
+  background: var(--border-strong);
+  border-radius: 999px;
+  position: relative;
+  cursor: pointer;
+  transition: background var(--transition);
+  flex-shrink: 0;
+}
+.toggle::after {
+  content: '';
+  position: absolute;
+  top: 2px;
+  left: 2px;
+  width: 18px;
+  height: 18px;
+  background: white;
+  border-radius: 50%;
+  transition: transform var(--transition);
+  box-shadow: 0 1px 3px rgba(0,0,0,0.2);
+}
+.toggle.on { background: var(--accent); }
+.toggle.on::after { transform: translateX(16px); }
+.danger-btn {
+  padding: 8px 14px;
+  border-radius: var(--radius-sm);
+  background: var(--danger-soft);
+  color: var(--danger);
+  font-size: 12px;
+  font-weight: 600;
+  border: 1px solid transparent;
+  transition: all var(--transition);
+}
+.danger-btn:hover { border-color: var(--danger); }
+
+/* ===== 푸터 ===== */
+.footer {
+  border-top: 1px solid var(--border);
+  padding: 24px 28px;
+  background: var(--bg-elevated);
+  margin-top: auto;
+}
+.footer-content {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 12px;
+  font-size: 11px;
+  color: var(--text-faint);
+}
+.footer-links { display: flex; gap: 16px; flex-wrap: wrap; }
+.footer-links a:hover { color: var(--text); }
+
+/* ===== 모달 ===== */
+.modal-overlay {
+  position: fixed;
+  inset: 0;
+  background: rgba(0,0,0,0.4);
+  z-index: 200;
+  opacity: 0;
+  pointer-events: none;
+  transition: opacity 200ms;
+}
+.modal-overlay.open { opacity: 1; pointer-events: auto; }
+.modal {
+  position: fixed;
+  top: 50%;
+  left: 50%;
+  transform: translate(-50%, -50%) scale(0.96);
+  width: 90%;
+  max-width: 440px;
+  background: var(--bg-elevated);
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+  box-shadow: var(--shadow-lg);
+  z-index: 201;
+  opacity: 0;
+  pointer-events: none;
+  transition: all 200ms cubic-bezier(0.4, 0, 0.2, 1);
+}
+.modal.open {
+  opacity: 1;
+  pointer-events: auto;
+  transform: translate(-50%, -50%) scale(1);
+}
+.modal-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: 20px 24px 12px;
+  border-bottom: 1px solid var(--border);
+}
+.modal-header h3 {
+  font-size: 16px;
+  font-weight: 700;
+  letter-spacing: -0.01em;
+}
+.modal-body {
+  padding: 20px 24px;
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+}
+.form-row {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+.form-row label {
+  font-size: 12px;
+  font-weight: 600;
+  color: var(--text-muted);
+}
+.form-row input {
+  padding: 10px 12px;
+  background: var(--bg-soft);
+  border: 1px solid var(--border);
+  border-radius: var(--radius-sm);
+  font-size: 14px;
+  color: var(--text);
+  font-family: inherit;
+}
+.form-row input:focus {
+  outline: none;
+  background: var(--bg-elevated);
+  border-color: var(--accent);
+  box-shadow: 0 0 0 3px var(--accent-soft);
+}
+.modal-footer {
+  display: flex;
+  gap: 8px;
+  padding: 12px 24px 20px;
+  justify-content: flex-end;
+}
+
+
+@keyframes shimmer {
+  0% { background-position: -200% 0; }
+  100% { background-position: 200% 0; }
+}
+.skeleton {
+  background: linear-gradient(90deg,
+    var(--bg-soft) 0%,
+    var(--border) 50%,
+    var(--bg-soft) 100%);
+  background-size: 200% 100%;
+  animation: shimmer 1.5s infinite;
+  border-radius: var(--radius-sm);
+}
+
+/* ===== 빈 상태 ===== */
+.empty-state {
+  text-align: center;
+  padding: 60px 20px;
+  color: var(--text-muted);
+}
+.empty-state svg {
+  width: 48px;
+  height: 48px;
+  margin: 0 auto 16px;
+  color: var(--text-faint);
+}
+.empty-state h3 {
+  font-size: 16px;
+  font-weight: 600;
+  color: var(--text);
+  margin-bottom: 6px;
+}
+.empty-state p {
+  font-size: 13px;
+  margin-bottom: 16px;
+}
+
+/* ===== 토스트 알림 ===== */
+.toast {
+  position: fixed;
+  top: 20px;
+  left: 50%;
+  transform: translateX(-50%) translateY(-100px);
+  background: var(--text);
+  color: var(--bg);
+  padding: 12px 20px;
+  border-radius: var(--radius-sm);
+  font-size: 13px;
+  font-weight: 600;
+  box-shadow: var(--shadow-lg);
+  z-index: 1100;
+  transition: transform 280ms cubic-bezier(0.4, 0, 0.2, 1);
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+.toast.show { transform: translateX(-50%) translateY(0); }
+.toast svg { width: 14px; height: 14px; color: var(--accent); }
+[data-theme="dark"] .toast svg { color: var(--accent); }
+
+/* ===== 반응형 ===== */
+/* 사이드바 축약은 1100px 이하부터 — 어중간한 폭에서 글자 잘림 방지 */
+@media (max-width: 1100px) {
+  .sidebar { width: 60px; padding: 16px 6px; }
+  .sidebar-brand .brand-name,
+  .sidebar-brand > span,
+  .nav-item > span:not(.nav-badge),
+  .nav-label,
+  .user-info { display: none; }
+  .nav-item { justify-content: center; position: relative; padding: 9px 8px; }
+  .nav-badge {
+    position: absolute;
+    top: 2px;
+    right: 2px;
+    min-width: 16px;
+    padding: 1px 4px;
+    font-size: 9px;
+    border: 2px solid var(--bg-elevated);
+  }
+  .sidebar-brand { justify-content: center; padding: 0 0 16px 0; }
+  .user-chip { justify-content: center; padding: 4px; }
+}
+@media (max-width: 768px) {
+  .mail-layout { grid-template-columns: 1fr; height: auto; }
+  .mail-filters { display: none; }
+  .dashboard-grid { grid-template-columns: 1fr; }
+  .stat-row { grid-template-columns: repeat(2, 1fr); }
+  .mail-detail { width: 100%; }
+  .settings-grid { grid-template-columns: 1fr; }
+  .page { padding: 16px; }
+  .topbar { padding: 12px 16px; }
+  .mail-item { grid-template-columns: 18px 1fr auto; }
+  .mail-from { display: none; }
+}
+
+/* prefers-reduced-motion */
+@media (prefers-reduced-motion: reduce) {
+  * { animation: none !important; transition: none !important; }
+}
+
+/* 페이지 전환 */
+.page-section { display: none; animation: fadeIn 200ms ease-out; }
+.page-section.active { display: block; }
+@keyframes fadeIn {
+  from { opacity: 0; transform: translateY(4px); }
+  to { opacity: 1; transform: translateY(0); }
+}
+
+/* 에러 페이지 */
+.error-page {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  padding: 80px 20px;
+  text-align: center;
+}
+.error-code {
+  font-family: var(--font-mono);
+  font-size: 72px;
+  font-weight: 700;
+  color: var(--text-faint);
+  letter-spacing: -0.04em;
+  margin-bottom: 12px;
+}
+.error-msg {
+  font-size: 18px;
+  font-weight: 700;
+  margin-bottom: 8px;
+}
+.error-desc {
+  color: var(--text-muted);
+  margin-bottom: 24px;
+}
+</style>
+</head>
+<body data-tone="sharp" data-theme="light">
+
+<!-- 로그인 화면 -->
+<div class="login-screen" id="loginScreen">
+  <div class="login-card">
+    <div class="login-brand">
+      <div class="brand-mark">SK</div>
+      <div>
+        <div class="brand-name">스케줄 킬러</div>
+        <div class="brand-tagline">학습 일정 통합 관리</div>
+      </div>
+    </div>
+    <h1 class="login-title">메일과 과제를<br>한 화면에서.</h1>
+    <p class="login-subtitle">Gmail과 Google Classroom을 연결하면 마감일을 자동으로 정리해드려요.</p>
+
+    <button class="google-btn" onclick="login()">
+      <svg viewBox="0 0 24 24"><path fill="#4285F4" d="M22.56 12.25c0-.78-.07-1.53-.2-2.25H12v4.26h5.92c-.26 1.37-1.04 2.53-2.21 3.31v2.77h3.57c2.08-1.92 3.28-4.74 3.28-8.09z"/><path fill="#34A853" d="M12 23c2.97 0 5.46-.98 7.28-2.66l-3.57-2.77c-.98.66-2.23 1.06-3.71 1.06-2.86 0-5.29-1.93-6.16-4.53H2.18v2.84C3.99 20.53 7.7 23 12 23z"/><path fill="#FBBC05" d="M5.84 14.09c-.22-.66-.35-1.36-.35-2.09s.13-1.43.35-2.09V7.07H2.18C1.43 8.55 1 10.22 1 12s.43 3.45 1.18 4.93l2.85-2.22.81-.62z"/><path fill="#EA4335" d="M12 5.38c1.62 0 3.06.56 4.21 1.64l3.15-3.15C17.45 2.09 14.97 1 12 1 7.7 1 3.99 3.47 2.18 7.07l3.66 2.84c.87-2.6 3.3-4.53 6.16-4.53z"/></svg>
+      Google로 시작하기
+    </button>
+
+    <div class="consent-area">
+      <label><input type="checkbox" checked> <span><a href="#">이용약관</a> 및 <a href="#">개인정보 처리방침</a>에 동의합니다 <span style="color:var(--danger)">*</span></span></label>
+      <label><input type="checkbox" checked> <span>LLM API를 활용한 일정 추출 정확도 향상 기능 사용에 동의합니다 (선택)</span></label>
+      <label><input type="checkbox"> <span>웹 푸시 알림 수신에 동의합니다 (선택)</span></label>
+    </div>
+
+    <div class="minor-notice">
+      ⚠️ 만 14세 미만 사용자는 법정대리인 동의가 필요합니다.
+    </div>
+
+    <div class="login-footer">
+      © 2026 스케줄 킬러 · 이 화면은 시연용 프로토타입입니다
+    </div>
+  </div>
+</div>
+
+<!-- 메인 앱 -->
+<div class="app" id="mainApp" style="display:none;">
+  <div class="app-shell">
+
+    <!-- 사이드바 -->
+    <aside class="sidebar">
+      <div class="sidebar-brand">
+        <div class="brand-mark">SK</div>
+        <span><div class="brand-name">스케줄 킬러</div></span>
+      </div>
+
+      <div class="nav-section">
+        <div class="nav-label">메인</div>
+        <button class="nav-item active" onclick="navigate('dashboard', this)">
+          <svg class="nav-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="3" y="3" width="7" height="7"/><rect x="14" y="3" width="7" height="7"/><rect x="14" y="14" width="7" height="7"/><rect x="3" y="14" width="7" height="7"/></svg>
+          <span>대시보드</span>
+        </button>
+        <button class="nav-item" onclick="navigate('mail', this)">
+          <svg class="nav-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M4 4h16c1.1 0 2 .9 2 2v12c0 1.1-.9 2-2 2H4c-1.1 0-2-.9-2-2V6c0-1.1.9-2 2-2z"/><polyline points="22,6 12,13 2,6"/></svg>
+          <span>메일</span>
+          <span class="nav-badge">12</span>
+        </button>
+        <button class="nav-item" onclick="navigate('calendar', this)">
+          <svg class="nav-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="3" y="4" width="18" height="18" rx="2"/><line x1="16" y1="2" x2="16" y2="6"/><line x1="8" y1="2" x2="8" y2="6"/><line x1="3" y1="10" x2="21" y2="10"/></svg>
+          <span>캘린더</span>
+        </button>
+        <button class="nav-item" onclick="navigate('assignments', this)">
+          <svg class="nav-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/><polyline points="14 2 14 8 20 8"/><line x1="9" y1="13" x2="15" y2="13"/><line x1="9" y1="17" x2="13" y2="17"/></svg>
+          <span>과제</span>
+          <span class="nav-badge">7</span>
+        </button>
+      </div>
+
+      <div class="nav-section">
+        <div class="nav-label">알림</div>
+        <button class="nav-item" onclick="navigate('notifications', this)">
+          <svg class="nav-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M18 8A6 6 0 0 0 6 8c0 7-3 9-3 9h18s-3-2-3-9"/><path d="M13.73 21a2 2 0 0 1-3.46 0"/></svg>
+          <span>알림판</span>
+          <span class="nav-badge">5</span>
+        </button>
+        <button class="nav-item" onclick="navigate('failed', this)">
+          <svg class="nav-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="10"/><line x1="12" y1="8" x2="12" y2="12"/><line x1="12" y1="16" x2="12.01" y2="16"/></svg>
+          <span>분류 실패</span>
+          <span class="nav-badge" style="background:var(--warn)">3</span>
+        </button>
+      </div>
+
+      <div class="nav-section">
+        <div class="nav-label">기타</div>
+        <button class="nav-item" onclick="navigate('settings', this)">
+          <svg class="nav-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 0 1 0 2.83 2 2 0 0 1-2.83 0l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 0 1-2 2 2 2 0 0 1-2-2v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 0 1-2.83 0 2 2 0 0 1 0-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 0 1-2-2 2 2 0 0 1 2-2h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 0 1 0-2.83 2 2 0 0 1 2.83 0l.06.06a1.65 1.65 0 0 0 1.82.33H9a1.65 1.65 0 0 0 1-1.51V3a2 2 0 0 1 2-2 2 2 0 0 1 2 2v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 0 1 2.83 0 2 2 0 0 1 0 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82V9a1.65 1.65 0 0 0 1.51 1H21a2 2 0 0 1 2 2 2 2 0 0 1-2 2h-.09a1.65 1.65 0 0 0-1.51 1z"/></svg>
+          <span>설정</span>
+        </button>
+      </div>
+
+      <div class="sidebar-bottom">
+        <div class="user-chip" onclick="logout()">
+          <div class="user-avatar">허</div>
+          <div class="user-info">
+            <div class="user-name">허유찬</div>
+            <div class="user-mail">heoyc@example.com</div>
+          </div>
+        </div>
+      </div>
+    </aside>
+
+    <!-- 메인 -->
+    <div class="main">
+      <!-- 상단바 -->
+      <div class="topbar">
+        <div class="search-bar">
+          <svg class="search-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="11" cy="11" r="8"/><line x1="21" y1="21" x2="16.65" y2="16.65"/></svg>
+          <input type="text" placeholder="메일, 일정, 과제 검색..." id="searchInput">
+        </div>
+        <div class="topbar-actions">
+          <button class="icon-btn" title="알림">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M18 8A6 6 0 0 0 6 8c0 7-3 9-3 9h18s-3-2-3-9"/><path d="M13.73 21a2 2 0 0 1-3.46 0"/></svg>
+            <span class="dot"></span>
+          </button>
+          <button class="icon-btn" title="동기화" onclick="syncNow()">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><polyline points="23 4 23 10 17 10"/><polyline points="1 20 1 14 7 14"/><path d="M3.51 9a9 9 0 0 1 14.85-3.36L23 10M1 14l4.64 4.36A9 9 0 0 0 20.49 15"/></svg>
+          </button>
+        </div>
+      </div>
+
+      <!-- 페이지 콘텐츠 -->
+      <div class="page">
+
+        <!-- 검색 결과 -->
+        <section class="page-section" id="page-search">
+          <div class="page-header">
+            <h1 class="page-title">검색 결과</h1>
+            <p class="page-subtitle" id="searchSummary">"수학"에 대한 결과 6건</p>
+          </div>
+          <div id="searchResults"></div>
+        </section>
+
+        <!-- 대시보드 -->
+        <section class="page-section active" id="page-dashboard">
+          <div class="page-header">
+            <h1 class="page-title">안녕, 유찬</h1>
+            <p class="page-subtitle">오늘은 5월 25일 월요일. 이번 주에 마감 5개가 있어.</p>
+          </div>
+
+          <div class="dashboard-grid">
+            <div class="stat-row">
+              <div class="stat-card urgent">
+                <div class="stat-label">오늘 마감</div>
+                <div class="stat-value">2</div>
+                <div class="stat-meta">국어 수행평가, 수학 과제</div>
+              </div>
+              <div class="stat-card">
+                <div class="stat-label">이번 주</div>
+                <div class="stat-value">5</div>
+                <div class="stat-meta">시험 1, 과제 4</div>
+              </div>
+              <div class="stat-card">
+                <div class="stat-label">답장 필요</div>
+                <div class="stat-value">3</div>
+                <div class="stat-meta">담임 선생님 외 2건</div>
+              </div>
+              <div class="stat-card good">
+                <div class="stat-label">완료율</div>
+                <div class="stat-value">87<span style="font-size:14px;color:var(--text-faint)">%</span></div>
+                <div class="stat-meta">지난 30일</div>
+              </div>
+            </div>
+
+            <!-- 다가오는 일정 -->
+            <div class="card" style="grid-column: 1 / -1;">
+              <div class="card-header">
+                <div class="card-title">다가오는 일정</div>
+                <a class="card-link" onclick="navigate('calendar', document.querySelectorAll('.nav-item')[2])">전체 보기 →</a>
+              </div>
+              <div class="event-list" id="upcomingEvents"></div>
+            </div>
+
+            <!-- 미니 캘린더 -->
+            <div class="card">
+              <div class="card-header">
+                <div class="card-title">이번 주</div>
+                <span style="font-size:11px;color:var(--text-faint);font-family:var(--font-mono)">2026.05</span>
+              </div>
+              <div class="mini-cal" id="miniCal"></div>
+            </div>
+
+            <!-- 알림판 -->
+            <div class="card">
+              <div class="card-header">
+                <div class="card-title">알림판</div>
+                <a class="card-link" onclick="navigate('notifications', document.querySelectorAll('.nav-item')[4])">전체 보기 →</a>
+              </div>
+              <div class="notif-list" id="dashNotifs"></div>
+            </div>
+          </div>
+        </section>
+
+        <!-- 메일 -->
+        <section class="page-section" id="page-mail">
+          <div class="page-header">
+            <h1 class="page-title">메일</h1>
+            <p class="page-subtitle">발신자와 키워드 기준으로 자동 분류됐어.</p>
+          </div>
+
+          <div class="mail-layout">
+            <aside class="mail-filters">
+              <div class="filter-group">
+                <div class="filter-label">발신자</div>
+                <button class="filter-item active" data-filter="all"><span class="filter-color" style="background:var(--text)"></span>전체 <span class="filter-count" id="cnt-all">8</span></button>
+                <button class="filter-item" data-filter="homeroom"><span class="filter-color" style="background:var(--accent)"></span>담임 선생님 <span class="filter-count" id="cnt-homeroom">2</span></button>
+                <button class="filter-item" data-filter="teacher"><span class="filter-color" style="background:#7c3aed"></span>교과 선생님 <span class="filter-count" id="cnt-teacher">3</span></button>
+                <button class="filter-item" data-filter="school"><span class="filter-color" style="background:var(--info)"></span>학교 공지 <span class="filter-count" id="cnt-school">1</span></button>
+                <button class="filter-item" data-filter="classroom"><span class="filter-color" style="background:var(--text-faint)"></span>Classroom <span class="filter-count" id="cnt-classroom">2</span></button>
+              </div>
+              <div class="filter-group">
+                <div class="filter-label">상태</div>
+                <button class="filter-item" data-filter="replyNeeded"><span class="filter-color" style="background:var(--warn)"></span>답장 필요 <span class="filter-count" id="cnt-reply">3</span></button>
+                <button class="filter-item" data-filter="hasAssignment"><span class="filter-color" style="background:var(--accent)"></span>과제 포함 <span class="filter-count" id="cnt-assign">5</span></button>
+                <button class="filter-item" data-filter="unread"><span class="filter-color" style="background:var(--border-strong)"></span>읽지 않음 <span class="filter-count" id="cnt-unread">5</span></button>
+              </div>
+            </aside>
+
+            <div class="mail-main">
+              <div class="mail-toolbar">
+                <span style="color:var(--text-muted);font-size:12px;margin-right:auto;" id="mailCounter">8개 메일 · 5개 안 읽음</span>
+                <button class="sort-btn active" data-sort="newest">최신순</button>
+                <button class="sort-btn" data-sort="from">발신자</button>
+                <button class="sort-btn" data-sort="urgent">마감 임박</button>
+              </div>
+              <div class="mail-list" id="mailList"></div>
+            </div>
+          </div>
+        </section>
+
+        <!-- 캘린더 -->
+        <section class="page-section" id="page-calendar">
+          <div class="page-header">
+            <h1 class="page-title">캘린더</h1>
+            <p class="page-subtitle">메일과 Google Classroom에서 추출된 일정이 모두 표시돼.</p>
+          </div>
+
+          <div class="cal-header">
+            <div class="cal-nav">
+              <button class="icon-btn"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><polyline points="15 18 9 12 15 6"/></svg></button>
+              <div class="cal-month">2026년 5월</div>
+              <button class="icon-btn"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><polyline points="9 18 15 12 9 6"/></svg></button>
+            </div>
+            <div style="display:flex;gap:8px;align-items:center;">
+              <button class="sort-btn active">월</button>
+              <button class="sort-btn">주</button>
+              <button class="sort-btn">일</button>
+              <button class="btn btn-primary" onclick="openAddEvent()" style="margin-left:8px;">
+                <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"><line x1="12" y1="5" x2="12" y2="19"/><line x1="5" y1="12" x2="19" y2="12"/></svg>
+                일정 추가
+              </button>
+            </div>
+          </div>
+
+          <div class="cal-grid">
+            <div class="cal-weekdays">
+              <div class="cal-weekday sun">일</div>
+              <div class="cal-weekday">월</div>
+              <div class="cal-weekday">화</div>
+              <div class="cal-weekday">수</div>
+              <div class="cal-weekday">목</div>
+              <div class="cal-weekday">금</div>
+              <div class="cal-weekday">토</div>
+            </div>
+            <div class="cal-days" id="calDays"></div>
+          </div>
+        </section>
+
+        <!-- 과제 -->
+        <section class="page-section" id="page-assignments">
+          <div class="page-header">
+            <h1 class="page-title">과제</h1>
+            <p class="page-subtitle">Google Classroom과 메일에서 자동으로 가져온 과제 목록이야.</p>
+          </div>
+
+          <div class="assignment-groups" id="assignments"></div>
+        </section>
+
+        <!-- 알림판 -->
+        <section class="page-section" id="page-notifications">
+          <div class="page-header">
+            <h1 class="page-title">알림판</h1>
+            <p class="page-subtitle">답장이나 확인이 필요한 항목을 모아뒀어.</p>
+          </div>
+          <div class="notif-page-list" id="notifPage"></div>
+        </section>
+
+        <!-- 분류 실패 -->
+        <section class="page-section" id="page-failed">
+          <div class="page-header">
+            <h1 class="page-title">분류 실패 항목</h1>
+            <p class="page-subtitle">날짜를 자동으로 추출하지 못한 메일들이야. 직접 등록해줘.</p>
+          </div>
+
+          <div class="failed-banner">
+            <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="10"/><line x1="12" y1="8" x2="12" y2="12"/><line x1="12" y1="16" x2="12.01" y2="16"/></svg>
+            <span>3개의 메일에서 날짜를 인식하지 못했어요. 직접 확인 후 등록해주세요.</span>
+          </div>
+
+          <div id="failedItems"></div>
+        </section>
+
+        <!-- 설정 -->
+        <section class="page-section" id="page-settings">
+          <div class="page-header">
+            <h1 class="page-title">설정</h1>
+            <p class="page-subtitle">서비스 사용 방식을 조정할 수 있어.</p>
+          </div>
+
+          <div class="settings-grid">
+            <nav class="settings-nav">
+              <button class="active" data-settings-tab="account">계정 / 보안</button>
+              <button data-settings-tab="notifications">알림</button>
+              <button data-settings-tab="accessibility">접근성</button>
+              <button data-settings-tab="data">데이터</button>
+              <button data-settings-tab="legal">약관 / 정책</button>
+            </nav>
+
+            <div>
+              <!-- 계정 / 보안 탭 -->
+              <div class="settings-tab active" data-tab-content="account">
+                <div class="settings-section">
+                  <h3>외관</h3>
+                  <p class="desc">화면의 모양을 취향에 맞게 조절해.</p>
+
+                  <div class="settings-row">
+                    <div class="row-info">
+                      <h4>모서리 스타일</h4>
+                      <p>각진 디자인은 정보가 빽빽해 보이고, 둥근 디자인은 부드러워 보여.</p>
+                    </div>
+                    <div class="row-control">
+                      <button class="sort-btn active" data-tone-btn="sharp">각진</button>
+                      <button class="sort-btn" data-tone-btn="round">둥근</button>
+                    </div>
+                  </div>
+                  <div class="settings-row">
+                    <div class="row-info">
+                      <h4>테마</h4>
+                      <p>야간 학습 시 다크 모드를 추천해.</p>
+                    </div>
+                    <div class="row-control">
+                      <button class="sort-btn active" data-theme-btn="light">☀️ 라이트</button>
+                      <button class="sort-btn" data-theme-btn="dark">🌙 다크</button>
+                    </div>
+                  </div>
+                </div>
+
+                <div class="settings-section" style="margin-top:16px;">
+                  <h3>계정 및 연동</h3>
+                  <p class="desc">연동된 Google 서비스를 관리할 수 있어.</p>
+
+                  <div class="settings-row">
+                    <div class="row-info">
+                      <h4>Gmail 연동</h4>
+                      <p>heoyc@example.com · 마지막 동기화 2분 전</p>
+                    </div>
+                    <div class="row-control">
+                      <button class="btn btn-ghost">연동 해제</button>
+                    </div>
+                  </div>
+                  <div class="settings-row">
+                    <div class="row-info">
+                      <h4>Google Classroom 연동</h4>
+                      <p>3개 클래스 · 마지막 동기화 2분 전</p>
+                    </div>
+                    <div class="row-control">
+                      <button class="btn btn-ghost">연동 해제</button>
+                    </div>
+                  </div>
+                  <div class="settings-row">
+                    <div class="row-info">
+                      <h4>LLM 일정 추출</h4>
+                      <p>모호한 표현은 외부 AI로 분석합니다 (동의 시)</p>
+                    </div>
+                    <div class="row-control">
+                      <div class="toggle on" onclick="this.classList.toggle('on')"></div>
+                    </div>
+                  </div>
+                  <div class="settings-row">
+                    <div class="row-info">
+                      <h4>2단계 인증</h4>
+                      <p>로그인 시 추가 인증을 요구합니다</p>
+                    </div>
+                    <div class="row-control">
+                      <div class="toggle" onclick="this.classList.toggle('on')"></div>
+                    </div>
+                  </div>
+                </div>
+              </div>
+
+              <!-- 알림 탭 -->
+              <div class="settings-tab" data-tab-content="notifications">
+                <div class="settings-section">
+                  <h3>알림 설정</h3>
+                  <p class="desc">언제, 어떤 방식으로 알림을 받을지 정해.</p>
+
+                  <div class="settings-row">
+                    <div class="row-info">
+                      <h4>웹 푸시 알림</h4>
+                      <p>브라우저에서 마감 임박, 새 메일 등을 알려줘.</p>
+                    </div>
+                    <div class="row-control"><div class="toggle on" onclick="this.classList.toggle('on')"></div></div>
+                  </div>
+                  <div class="settings-row">
+                    <div class="row-info">
+                      <h4>이메일 요약</h4>
+                      <p>매일 아침 그날의 할 일을 이메일로 받기.</p>
+                    </div>
+                    <div class="row-control"><div class="toggle" onclick="this.classList.toggle('on')"></div></div>
+                  </div>
+                  <div class="settings-row">
+                    <div class="row-info">
+                      <h4>마감 임박 알림 시점</h4>
+                      <p>마감 며칠 전부터 알림을 받을지 선택.</p>
+                    </div>
+                    <div class="row-control">
+                      <button class="sort-btn">1일 전</button>
+                      <button class="sort-btn active">3일 전</button>
+                      <button class="sort-btn">7일 전</button>
+                    </div>
+                  </div>
+                  <div class="settings-row">
+                    <div class="row-info">
+                      <h4>방해 금지 시간</h4>
+                      <p>야간에는 알림을 받지 않기.</p>
+                    </div>
+                    <div class="row-control"><div class="toggle on" onclick="this.classList.toggle('on')"></div></div>
+                  </div>
+                </div>
+              </div>
+
+              <!-- 접근성 탭 -->
+              <div class="settings-tab" data-tab-content="accessibility">
+                <div class="settings-section">
+                  <h3>접근성</h3>
+                  <p class="desc">모두가 편하게 사용할 수 있도록.</p>
+
+                  <div class="settings-row">
+                    <div class="row-info">
+                      <h4>글자 크기</h4>
+                      <p>본문 글자 크기를 조절해.</p>
+                    </div>
+                    <div class="row-control">
+                      <button class="sort-btn">작게</button>
+                      <button class="sort-btn active">보통</button>
+                      <button class="sort-btn">크게</button>
+                    </div>
+                  </div>
+                  <div class="settings-row">
+                    <div class="row-info">
+                      <h4>색약 모드</h4>
+                      <p>색상 대신 패턴과 모양으로 정보를 구분해.</p>
+                    </div>
+                    <div class="row-control"><div class="toggle" onclick="this.classList.toggle('on')"></div></div>
+                  </div>
+                  <div class="settings-row">
+                    <div class="row-info">
+                      <h4>애니메이션 줄이기</h4>
+                      <p>화면 전환과 효과를 최소화해.</p>
+                    </div>
+                    <div class="row-control"><div class="toggle" onclick="this.classList.toggle('on')"></div></div>
+                  </div>
+                  <div class="settings-row">
+                    <div class="row-info">
+                      <h4>키보드 단축키</h4>
+                      <p>마우스 없이도 모든 기능을 사용할 수 있어.</p>
+                    </div>
+                    <div class="row-control">
+                      <button class="btn btn-ghost" onclick="showToast('단축키 안내 화면 (시연용)')">단축키 보기</button>
+                    </div>
+                  </div>
+                </div>
+              </div>
+
+              <!-- 데이터 탭 -->
+              <div class="settings-tab" data-tab-content="data">
+                <div class="settings-section">
+                  <h3>데이터 권리</h3>
+                  <p class="desc">개인정보보호법에 따라 보장되는 권리야.</p>
+
+                  <div class="settings-row">
+                    <div class="row-info">
+                      <h4>내 데이터 다운로드</h4>
+                      <p>JSON 형식으로 전체 데이터를 받을 수 있어.</p>
+                    </div>
+                    <div class="row-control">
+                      <button class="btn btn-ghost" onclick="showToast('다운로드 시작 (시연용)')">JSON 다운로드</button>
+                    </div>
+                  </div>
+                  <div class="settings-row">
+                    <div class="row-info">
+                      <h4>캘린더 내보내기</h4>
+                      <p>ICS 파일로 외부 캘린더에 가져갈 수 있어.</p>
+                    </div>
+                    <div class="row-control">
+                      <button class="btn btn-ghost" onclick="showToast('ICS 파일 생성 중 (시연용)')">ICS 내보내기</button>
+                    </div>
+                  </div>
+                  <div class="settings-row">
+                    <div class="row-info">
+                      <h4>데이터 보관 기간</h4>
+                      <p>오래된 메일과 일정은 자동으로 정리해.</p>
+                    </div>
+                    <div class="row-control">
+                      <button class="sort-btn">30일</button>
+                      <button class="sort-btn active">90일</button>
+                      <button class="sort-btn">1년</button>
+                    </div>
+                  </div>
+                  <div class="settings-row">
+                    <div class="row-info">
+                      <h4>계정 및 데이터 전체 삭제</h4>
+                      <p>30일 이내 모든 데이터가 영구 파기됩니다.</p>
+                    </div>
+                    <div class="row-control">
+                      <button class="danger-btn">삭제 요청</button>
+                    </div>
+                  </div>
+                </div>
+              </div>
+
+              <!-- 약관 / 정책 탭 -->
+              <div class="settings-tab" data-tab-content="legal">
+                <div class="settings-section">
+                  <h3>약관 및 정책</h3>
+                  <p class="desc">서비스 이용 관련 법적 문서야.</p>
+
+                  <div class="settings-row">
+                    <div class="row-info">
+                      <h4>이용약관</h4>
+                      <p>마지막 업데이트: 2026.01.15</p>
+                    </div>
+                    <div class="row-control"><button class="btn btn-ghost" onclick="showToast('이용약관 (시연용)')">보기</button></div>
+                  </div>
+                  <div class="settings-row">
+                    <div class="row-info">
+                      <h4>개인정보 처리방침</h4>
+                      <p>어떤 정보를 어떻게 처리하는지 안내.</p>
+                    </div>
+                    <div class="row-control"><button class="btn btn-ghost" onclick="showToast('개인정보 처리방침 (시연용)')">보기</button></div>
+                  </div>
+                  <div class="settings-row">
+                    <div class="row-info">
+                      <h4>오픈소스 라이선스</h4>
+                      <p>사용된 오픈소스 라이브러리 목록.</p>
+                    </div>
+                    <div class="row-control"><button class="btn btn-ghost" onclick="showToast('라이선스 목록 (시연용)')">보기</button></div>
+                  </div>
+                  <div class="settings-row">
+                    <div class="row-info">
+                      <h4>서비스 버전</h4>
+                      <p>현재 사용 중인 스케줄 킬러의 버전.</p>
+                    </div>
+                    <div class="row-control" style="font-family:var(--font-mono);font-size:12px;color:var(--text-muted);">v0.9.0-prototype</div>
+                  </div>
+                </div>
+              </div>
+            </div>
+          </div>
+        </section>
+
+      </div>
+
+      <!-- 푸터 -->
+      <footer class="footer">
+        <div class="footer-content">
+          <span>© 2026 스케줄 킬러 · 인터랙티브 프로토타입</span>
+          <div class="footer-links">
+            <a href="#">이용약관</a>
+            <a href="#">개인정보 처리방침</a>
+            <a href="#">FAQ</a>
+            <a href="#">문의하기</a>
+            <a href="#">데이터 처리 안내</a>
+          </div>
+        </div>
+      </footer>
+    </div>
+  </div>
+</div>
+
+<!-- 메일 상세 패널 -->
+<div class="mail-overlay" id="mailOverlay" onclick="closeMailDetail()"></div>
+<div class="mail-detail" id="mailDetail">
+  <div class="mail-detail-header">
+    <button class="mail-detail-close" onclick="closeMailDetail()">
+      <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><line x1="18" y1="6" x2="6" y2="18"/><line x1="6" y1="6" x2="18" y2="18"/></svg>
+    </button>
+    <div class="mail-detail-meta">
+      <div class="mail-detail-subject" id="detailSubject">국어 수행평가 안내 (5월 27일 제출)</div>
+      <div class="mail-detail-from" id="detailFrom"><strong>김민지 선생님</strong> &lt;minji@example-school.kr&gt; · 2026.05.24 오후 3:42</div>
+    </div>
+  </div>
+
+  <div class="mail-detail-extracted">
+    <div class="extracted-label">
+      <svg width="11" height="11" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"><polyline points="20 6 9 17 4 12"/></svg>
+      AI가 메일 본문에서 일정을 찾았어요
+    </div>
+    <div class="extracted-title" id="extractedTitle">국어 수행평가 제출</div>
+    <div class="extracted-time" id="extractedTime">2026.05.27 (수) 23:59</div>
+    <div class="extracted-actions">
+      <button class="btn-mini" onclick="showToast('시간 수정 다이얼로그 (시연용)')">시간 수정</button>
+      <button class="btn-mini" onclick="showToast('일정이 삭제됐어요')">삭제</button>
+    </div>
+    <div class="extracted-hint">→ 캘린더에 자동으로 등록됐어요. 직접 등록할 필요 없어요.</div>
+  </div>
+
+  <div class="mail-detail-body" id="detailBody">
+    <p>안녕하세요, 1학년 5반 여러분.</p>
+    <p>이번 국어 수행평가에 대해 안내드립니다. 주제는 "나의 인생 책 한 권"이며, A4 2장 분량으로 작성해 제출해주세요.</p>
+    <p><strong>제출 기한은 5월 27일 수요일 자정까지</strong>이며, 클래스룸에 업로드하거나 메일로 보내주셔도 됩니다.</p>
+    <p>참고 자료는 첨부파일을 확인해주세요. 질문이 있으면 언제든 연락주세요.</p>
+    <p>김민지 드림.</p>
+  </div>
+
+  <div class="compose-area hidden" id="composeArea">
+    <div class="compose-header">받는 사람: <strong id="composeTo">김민지 선생님</strong></div>
+    <textarea class="compose-textarea" id="composeBody" placeholder="답장을 작성해주세요..."></textarea>
+    <div class="compose-actions">
+      <button class="btn btn-primary" onclick="sendReply()">전송</button>
+      <button class="btn btn-ghost" onclick="cancelReply()">취소</button>
+      <span class="compose-note">⚠️ 시연용 — 실제로 전송되진 않아요</span>
+    </div>
+  </div>
+
+  <div class="mail-detail-actions" id="mailActions">
+    <button class="btn btn-primary" onclick="openCompose()">답장하기</button>
+    <button class="btn btn-ghost" onclick="markComplete()">완료 처리</button>
+  </div>
+</div>
+
+<!-- 토스트 -->
+<div class="toast" id="toast">
+  <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3"><polyline points="20 6 9 17 4 12"/></svg>
+  <span id="toastMsg">동기화 완료</span>
+</div>
+
+<!-- 직접 등록 모달 -->
+<div class="modal-overlay" id="modalOverlay" onclick="closeAllModals()"></div>
+<div class="modal" id="registerModal">
+  <div class="modal-header">
+    <h3>일정 직접 등록</h3>
+    <button class="mail-detail-close" onclick="closeManualRegister()">
+      <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><line x1="18" y1="6" x2="6" y2="18"/><line x1="6" y1="6" x2="18" y2="18"/></svg>
+    </button>
+  </div>
+  <div class="modal-body">
+    <div class="form-row">
+      <label>일정 제목</label>
+      <input type="text" id="registerTitle" placeholder="예: 진로 상담">
+    </div>
+    <div class="form-row">
+      <label>날짜</label>
+      <input type="date" id="registerDate">
+    </div>
+    <div class="form-row">
+      <label>시간 (선택)</label>
+      <input type="time" id="registerTime" value="23:59">
+    </div>
+  </div>
+  <div class="modal-footer">
+    <button class="btn btn-primary" onclick="submitManualRegister()">캘린더에 등록</button>
+    <button class="btn btn-ghost" onclick="closeManualRegister()">취소</button>
+  </div>
+</div>
+
+<!-- 과제 링크 편집 모달 -->
+<div class="modal" id="linkModal">
+  <div class="modal-header">
+    <h3 id="linkModalTitle">과제 링크 추가</h3>
+    <button class="mail-detail-close" onclick="closeLinkModal()">
+      <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><line x1="18" y1="6" x2="6" y2="18"/><line x1="6" y1="6" x2="18" y2="18"/></svg>
+    </button>
+  </div>
+  <div class="modal-body">
+    <div class="form-row">
+      <label id="linkAssignmentLabel">과제명</label>
+      <div id="linkAssignmentName" style="font-size:13px;color:var(--text-muted);padding:8px 12px;background:var(--bg-soft);border-radius:var(--radius-sm);"></div>
+    </div>
+    <div class="form-row">
+      <label>링크 URL</label>
+      <input type="url" id="linkInput" placeholder="https://classroom.google.com/...">
+      <p style="font-size:11px;color:var(--text-faint);margin-top:4px;">과제가 올라간 Google Classroom, 학교 LMS, 또는 참고 자료의 주소를 붙여넣어줘.</p>
+    </div>
+  </div>
+  <div class="modal-footer">
+    <button class="btn btn-ghost" id="linkRemoveBtn" onclick="removeAssignmentLink()" style="margin-right:auto;display:none;">링크 제거</button>
+    <button class="btn btn-primary" onclick="saveAssignmentLink()">저장</button>
+    <button class="btn btn-ghost" onclick="closeLinkModal()">취소</button>
+  </div>
+</div>
+
+<script>
+// ===== 샘플 데이터 =====
+const events = [
+  { date: '05.25', day: 25, title: '국어 수행평가 자료 조사', subject: '국어 · 김민지 선생님', tag: '오늘', tagClass: '', urgent: true },
+  { date: '05.25', day: 25, title: '수학 과제 #14 제출', subject: '수학 · 이정훈 선생님', tag: '오늘', tagClass: '', urgent: true },
+  { date: '05.27', day: 27, title: '국어 수행평가 제출', subject: '국어 · 김민지 선생님', tag: '과제', tagClass: '' },
+  { date: '05.28', day: 28, title: '영어 단어 시험', subject: '영어 · Park 선생님', tag: '시험', tagClass: 'exam' },
+  { date: '05.29', day: 29, title: '과학 실험 보고서', subject: '과학 · 최영수 선생님', tag: '과제', tagClass: '' },
+  { date: '06.02', day: 2, title: '중간고사 시작', subject: '학교 공지', tag: '시험', tagClass: 'exam' },
+  { date: '06.05', day: 5, title: '체육대회', subject: '학교 공지', tag: '공지', tagClass: 'notice' },
+];
+
+const notifications = [
+  { id: 'n1', icon: 'warn', svg: '<path d="M21 11.5a8.38 8.38 0 0 1-.9 3.8 8.5 8.5 0 0 1-7.6 4.7 8.38 8.38 0 0 1-3.8-.9L3 21l1.9-5.7a8.38 8.38 0 0 1-.9-3.8 8.5 8.5 0 0 1 4.7-7.6 8.38 8.38 0 0 1 3.8-.9h.5a8.48 8.48 0 0 1 8 8v.5z"/>', title: '담임 선생님 메일에 답장이 필요해요', desc: '"가정통신문 회신 부탁드립니다"', time: '2시간 전', link: { type: 'mail', id: 8 }, done: false },
+  { id: 'n2', icon: '', svg: '<path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/>', title: '새 과제: 미적분 응용문제 (수학)', desc: 'Google Classroom · 마감 오늘 23:59', time: '4시간 전', link: { type: 'assignment', id: 'a3' }, done: false },
+  { id: 'n3', icon: 'info', svg: '<circle cx="12" cy="12" r="10"/><line x1="12" y1="16" x2="12" y2="12"/><line x1="12" y1="8" x2="12.01" y2="8"/>', title: '학교 공지: 중간고사 일정 변경', desc: '6월 2일 → 6월 3일로 변경', time: '어제', link: { type: 'mail', id: 3 }, done: false },
+  { id: 'n4', icon: 'warn', svg: '<circle cx="12" cy="12" r="10"/><polyline points="12 6 12 12 16 14"/>', title: '국어 수행평가 마감이 이틀 남았어요', desc: '자동 추출 일정 · 5월 27일 23:59', time: '어제', link: { type: 'mail', id: 1 }, done: false },
+  { id: 'n5', icon: '', svg: '<path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/>', title: '새 과제: 영어 리스닝 워크시트', desc: 'Google Classroom · 마감 6월 3일', time: '2일 전', link: { type: 'assignment', id: 'a6' }, done: false },
+];
+
+const mails = [
+  { id: 1, from: '김민지 선생님', fromEmail: 'minji@example-school.kr', subject: '국어 수행평가 안내 (5월 27일 제출)', preview: '안녕하세요. 이번 국어 수행평가에 대해 안내드립니다. 주제는 "나의 인생 책"...', time: '오후 3:42', timestamp: new Date(2026, 4, 24, 15, 42), unread: true, replyNeeded: true, hasAssignment: true, category: 'homeroom',
+    fullBody: ['안녕하세요, 1학년 5반 여러분.', '이번 국어 수행평가에 대해 안내드립니다. 주제는 "나의 인생 책 한 권"이며, A4 2장 분량으로 작성해 제출해주세요.', '<strong>제출 기한은 5월 27일 수요일 자정까지</strong>이며, 클래스룸에 업로드하거나 메일로 보내주셔도 됩니다.', '참고 자료는 첨부파일을 확인해주세요. 질문이 있으면 언제든 연락주세요.', '김민지 드림.'],
+    extracted: { title: '국어 수행평가 제출', time: '2026.05.27 (수) 23:59' } },
+  { id: 2, from: 'Google Classroom', fromEmail: 'noreply@classroom.google.com', subject: '[수학] 과제 #14: 미적분 응용문제', preview: '교과서 142~145페이지 문제를 풀어 제출하세요. 마감일: 5월 25일 23:59', time: '오후 2:15', timestamp: new Date(2026, 4, 25, 14, 15), unread: true, hasAssignment: true, category: 'classroom',
+    fullBody: ['수학 과제가 새로 등록되었습니다.', '교과서 142~145페이지 문제를 풀어 제출하세요.', '<strong>마감일: 2026년 5월 25일 23:59</strong>', '제출은 Google Classroom에서 진행해주세요.'],
+    extracted: { title: '수학 과제 #14 제출', time: '2026.05.25 (월) 23:59' } },
+  { id: 3, from: '학교 행정실', fromEmail: 'admin@example-school.kr', subject: '중간고사 일정 변경 안내', preview: '6월 2일부터 시작 예정이었던 중간고사가 6월 3일로 변경되었음을 알려드립니다...', time: '오후 1:08', timestamp: new Date(2026, 4, 25, 13, 8), unread: true, category: 'school',
+    fullBody: ['학부모님과 학생 여러분께 알려드립니다.', '당초 6월 2일(화)부터 시작 예정이었던 1학기 중간고사가 <strong>6월 3일(수)부터 시작</strong>으로 하루 연기되었습니다.', '시험 시간표는 추후 공지사항으로 안내드리겠습니다.', '학사 일정에 참고하시기 바랍니다.'],
+    extracted: { title: '중간고사 시작 (변경)', time: '2026.06.03 (수)' } },
+  { id: 4, from: '이정훈 선생님', fromEmail: 'jhlee@example-school.kr', subject: '주말 보충 수업 신청 안내', preview: '이번 주말 보충 수업 신청자를 모집합니다. 회신으로 참여 여부를 알려주세요.', time: '오전 11:22', timestamp: new Date(2026, 4, 25, 11, 22), unread: true, replyNeeded: true, category: 'teacher',
+    fullBody: ['수학 보충 수업 신청자를 모집합니다.', '일시: 5월 30일 (토) 오전 10시 ~ 12시', '장소: 3학년 1반 교실', '참여를 원하는 학생은 이 메일에 회신으로 알려주세요.'],
+    extracted: { title: '수학 보충 수업', time: '2026.05.30 (토) 10:00' } },
+  { id: 5, from: 'Park 선생님', fromEmail: 'park@example-school.kr', subject: '[영어] 다음 주 단어 시험 범위', preview: 'Unit 7~8 단어 100개. 시험 날짜: 5월 28일 1교시.', time: '오전 9:30', timestamp: new Date(2026, 4, 25, 9, 30), unread: true, hasAssignment: true, category: 'teacher',
+    fullBody: ['Hi class,', '<strong>5월 28일 (목) 1교시</strong>에 단어 시험을 봅니다.', '범위: 교과서 Unit 7~8, 총 100단어', '잘 준비해서 좋은 점수 받으세요!'],
+    extracted: { title: '영어 단어 시험', time: '2026.05.28 (목) 1교시' } },
+  { id: 6, from: '최영수 선생님', fromEmail: 'yschoi@example-school.kr', subject: '과학 실험 조 편성', preview: '이번 주 금요일 실험 조 편성표입니다. 각자 준비물을 확인해주세요...', time: '어제', timestamp: new Date(2026, 4, 24, 16, 0), unread: false, hasAssignment: true, category: 'teacher',
+    fullBody: ['이번 주 금요일(5월 29일) 광합성 관찰 실험을 진행합니다.', '조 편성표와 준비물은 첨부파일을 확인해주세요.', '실험 보고서는 다음 주 월요일까지 제출입니다.'],
+    extracted: { title: '광합성 관찰 실험', time: '2026.05.29 (금)' } },
+  { id: 7, from: 'Google Classroom', fromEmail: 'noreply@classroom.google.com', subject: '[영어] 새 자료가 업로드되었습니다', preview: 'Unit 8 듣기 음원과 워크시트가 추가되었습니다.', time: '어제', timestamp: new Date(2026, 4, 24, 14, 30), unread: false, category: 'classroom',
+    fullBody: ['새로운 학습 자료가 업로드되었습니다.', 'Unit 8 듣기 음원 (mp3)', 'Unit 8 워크시트 (pdf)', 'Classroom에서 확인하실 수 있습니다.'],
+    extracted: null },
+  { id: 8, from: '김민지 선생님', fromEmail: 'minji@example-school.kr', subject: '가정통신문 회신 부탁드립니다', preview: '학부모님께 전달 부탁드리는 가정통신문입니다. 회신 부탁드려요.', time: '2일 전', timestamp: new Date(2026, 4, 23, 10, 0), unread: false, replyNeeded: true, category: 'homeroom',
+    fullBody: ['학부모님께 전달 부탁드리는 가정통신문입니다.', '학교 행사 관련 안내사항이 포함되어 있으니 꼭 확인 후 <strong>회신으로 확인 여부를 알려주세요</strong>.', '감사합니다.'],
+    extracted: null },
+];
+
+const assignments = [
+  { subject: '국어', color: '#dc2626', items: [
+    { id: 'a1', title: '국어 수행평가 - 나의 인생 책 한 권', source: '김민지 선생님 · 메일', due: '05.27 23:59', urgent: true, done: false, link: '' },
+    { id: 'a2', title: '교과서 p.88~92 독해 연습', source: 'Google Classroom', due: '06.01 23:59', done: false, link: 'https://classroom.google.com/c/example/a/korean-088' },
+  ]},
+  { subject: '수학', color: '#2563eb', items: [
+    { id: 'a3', title: '과제 #14: 미적분 응용문제', source: 'Google Classroom', due: '오늘 23:59', urgent: true, done: false, link: 'https://classroom.google.com/c/example/a/math-14' },
+    { id: 'a4', title: '단원 평가지 풀기', source: 'Google Classroom', due: '05.30 23:59', done: true, link: 'https://classroom.google.com/c/example/a/math-unit' },
+  ]},
+  { subject: '영어', color: '#7c3aed', items: [
+    { id: 'a5', title: 'Unit 7~8 단어 암기', source: 'Park 선생님 · 메일', due: '05.28 시험', done: false, link: '' },
+    { id: 'a6', title: '리스닝 워크시트', source: 'Google Classroom', due: '06.03 23:59', done: false, link: 'https://classroom.google.com/c/example/a/english-listening' },
+  ]},
+  { subject: '과학', color: '#059669', items: [
+    { id: 'a7', title: '실험 보고서: 광합성 관찰', source: '최영수 선생님 · 메일', due: '05.29 23:59', done: false, link: '' },
+  ]},
+];
+
+const failed = [
+  { id: 'f1', from: '학년부장', subject: '진로 상담 일정 안내', snippet: '...다음 주 중에 시간 되는 학생은 따로 연락주세요. 자율적으로 시간 잡아서 진행할 예정이니까 일정 확인해보고 알려주세요...', status: 'pending' },
+  { id: 'f2', from: '동아리 담당 선생님', subject: '동아리 발표회 준비', snippet: '...준비물은 늦지 않게 챙겨오시고요, 발표회는 곧이니까 다들 신경써서 준비해주세요...', status: 'pending' },
+  { id: 'f3', from: '체육 선생님', subject: '체력장 측정', snippet: '...체력장 측정이 곧 있을 예정입니다. 운동복 꼭 챙겨오시고, 정확한 일정은 추후 공지하겠습니다...', status: 'pending' },
+];
+
+// ===== 렌더링 =====
+function renderEvents() {
+  const list = document.getElementById('upcomingEvents');
+  list.innerHTML = events.slice(0, 5).map(e => `
+    <div class="event-item ${e.urgent ? 'urgent' : ''} ${e.tag === '오늘' ? 'today' : ''}" onclick="navigate('mail', document.querySelectorAll('.nav-item')[1]); setTimeout(openMailDetail, 250)">
+      <div class="event-date">${e.date}</div>
+      <div class="event-info">
+        <div class="event-title">${e.title}</div>
+        <div class="event-subject">${e.subject}</div>
+      </div>
+      <span class="event-tag ${e.tagClass}">${e.tag}</span>
+    </div>
+  `).join('');
+}
+
+function renderDashNotifs() {
+  const list = document.getElementById('dashNotifs');
+  const active = notifications.filter(n => !n.done).slice(0, 4);
+  if (active.length === 0) {
+    list.innerHTML = `<div style="font-size:12px;color:var(--text-faint);padding:12px 0;text-align:center;">새 알림이 없어요</div>`;
+    return;
+  }
+  list.innerHTML = active.map(n => `
+    <div class="notif-item" onclick="openNotifLink('${n.id}')">
+      <div class="notif-dot ${n.icon}"></div>
+      <div class="notif-content">
+        <div class="notif-title">${n.title}</div>
+        <div class="notif-meta">${n.time} · ${n.desc}</div>
+      </div>
+    </div>
+  `).join('');
+}
+
+function renderMiniCal() {
+  const today = 25;
+  const eventDays = events.map(e => e.day);
+  const urgentDays = events.filter(e => e.urgent).map(e => e.day);
+  const days = ['일','월','화','수','목','금','토'];
+  let html = days.map(d => `<div class="mini-cal-day head ${d==='일'?'sun':''}">${d}</div>`).join('');
+  // 5월 1일이 금요일이라 가정
+  for (let i = 0; i < 5; i++) html += `<div class="mini-cal-day dim"></div>`;
+  for (let d = 1; d <= 31; d++) {
+    const has = eventDays.includes(d);
+    const urg = urgentDays.includes(d);
+    const classes = ['mini-cal-day'];
+    if (d === today) classes.push('today');
+    if (has) classes.push('has-event');
+    if (urg) classes.push('urgent');
+    html += `<div class="${classes.join(' ')}">${d}</div>`;
+  }
+  document.getElementById('miniCal').innerHTML = html;
+}
+
+// ===== 헬퍼 =====
+function formatDueShort(timeStr) {
+  // "2026.05.27 (수) 23:59" → "5/27"
+  const match = timeStr.match(/\d{4}\.(\d{2})\.(\d{2})/);
+  if (match) return `${parseInt(match[1])}/${parseInt(match[2])}`;
+  return timeStr.split(' ')[0];
+}
+function isUrgent(timeStr) {
+  const match = timeStr.match(/\d{4}\.(\d{2})\.(\d{2})/);
+  if (!match) return false;
+  const month = parseInt(match[1]);
+  const day = parseInt(match[2]);
+  // 오늘 = 5월 25일, 3일 이내면 urgent
+  if (month === 5 && day <= 28 && day >= 25) return true;
+  return false;
+}
+
+// ===== 메일 상태 관리 =====
+let currentFilter = 'all';
+let currentSort = 'newest';
+let currentMailId = null;
+
+function getFilteredSortedMails() {
+  let result = [...mails];
+  // 필터
+  if (currentFilter !== 'all') {
+    if (currentFilter === 'replyNeeded') result = result.filter(m => m.replyNeeded && !m.replyDone);
+    else if (currentFilter === 'hasAssignment') result = result.filter(m => m.hasAssignment);
+    else if (currentFilter === 'unread') result = result.filter(m => m.unread);
+    else result = result.filter(m => m.category === currentFilter);
+  }
+  // 정렬
+  if (currentSort === 'newest') {
+    result.sort((a, b) => b.timestamp - a.timestamp);
+  } else if (currentSort === 'from') {
+    result.sort((a, b) => a.from.localeCompare(b.from, 'ko'));
+  } else if (currentSort === 'urgent') {
+    result.sort((a, b) => {
+      const aScore = (a.replyNeeded && !a.replyDone ? 2 : 0) + (a.extracted ? 1 : 0);
+      const bScore = (b.replyNeeded && !b.replyDone ? 2 : 0) + (b.extracted ? 1 : 0);
+      return bScore - aScore || b.timestamp - a.timestamp;
+    });
+  }
+  return result;
+}
+
+function mailItemHtml(m) {
+  return `
+    <div class="mail-item ${m.unread ? 'unread' : ''} ${m.done ? 'done' : ''}" onclick="openMailDetail(${m.id})">
+      <div class="mail-icons">
+        ${m.replyNeeded && !m.replyDone ? '<svg class="reply-needed" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"><polyline points="9 17 4 12 9 7"/><path d="M20 18v-2a4 4 0 0 0-4-4H4"/></svg>' : ''}
+        ${m.hasAssignment ? '<svg class="has-assignment" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/></svg>' : ''}
+      </div>
+      <div class="mail-from">${m.from}</div>
+      <div class="mail-subject-line">
+        <div class="mail-subject">${m.subject}</div>
+        <div class="mail-preview">${m.preview}</div>
+      </div>
+      ${m.extracted ? `<div class="mail-due-badge ${isUrgent(m.extracted.time) ? 'urgent' : ''}" title="${m.extracted.title}">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"><rect x="3" y="4" width="18" height="18" rx="2"/><line x1="16" y1="2" x2="16" y2="6"/><line x1="8" y1="2" x2="8" y2="6"/><line x1="3" y1="10" x2="21" y2="10"/></svg>
+        ${formatDueShort(m.extracted.time)}
+      </div>` : '<div class="mail-due-empty"></div>'}
+      <div class="mail-time">${m.time}</div>
+    </div>
+  `;
+}
+
+function renderMails() {
+  const filtered = getFilteredSortedMails();
+  const active = filtered.filter(m => !m.done);
+  const done = filtered.filter(m => m.done);
+
+  let html = '';
+  if (active.length === 0 && done.length === 0) {
+    html = `<div class="empty-state"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5"><path d="M4 4h16c1.1 0 2 .9 2 2v12c0 1.1-.9 2-2 2H4c-1.1 0-2-.9-2-2V6c0-1.1.9-2 2-2z"/><polyline points="22,6 12,13 2,6"/></svg><h3>해당하는 메일이 없어요</h3><p>다른 필터를 선택해보세요.</p></div>`;
+  } else {
+    html = active.map(mailItemHtml).join('');
+    if (done.length > 0) {
+      html += `
+        <div class="completed-section ${done.length > 3 ? 'collapsed' : ''}" id="doneMailSection" style="margin:8px;">
+          <div class="completed-header" onclick="document.getElementById('doneMailSection').classList.toggle('collapsed')">
+            <svg class="completed-chevron" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><polyline points="6 9 12 15 18 9"/></svg>
+            <span>처리 완료된 메일</span>
+            <span class="completed-count">${done.length}개</span>
+          </div>
+          <div class="completed-list">
+            ${done.map(mailItemHtml).join('')}
+          </div>
+        </div>
+      `;
+    }
+  }
+  document.getElementById('mailList').innerHTML = html;
+  // 카운터
+  const unreadCount = mails.filter(m => m.unread).length;
+  document.getElementById('mailCounter').textContent = `${active.length}개 표시 · ${unreadCount}개 안 읽음${done.length > 0 ? ` · ${done.length}개 완료` : ''}`;
+  updateFilterCounts();
+}
+
+function updateFilterCounts() {
+  document.getElementById('cnt-all').textContent = mails.length;
+  document.getElementById('cnt-homeroom').textContent = mails.filter(m => m.category === 'homeroom').length;
+  document.getElementById('cnt-teacher').textContent = mails.filter(m => m.category === 'teacher').length;
+  document.getElementById('cnt-school').textContent = mails.filter(m => m.category === 'school').length;
+  document.getElementById('cnt-classroom').textContent = mails.filter(m => m.category === 'classroom').length;
+  document.getElementById('cnt-reply').textContent = mails.filter(m => m.replyNeeded && !m.replyDone).length;
+  document.getElementById('cnt-assign').textContent = mails.filter(m => m.hasAssignment).length;
+  document.getElementById('cnt-unread').textContent = mails.filter(m => m.unread).length;
+  // 사이드바 메일 뱃지
+  const navMail = document.querySelectorAll('.nav-item')[1].querySelector('.nav-badge');
+  if (navMail) navMail.textContent = mails.filter(m => m.unread).length;
+}
+
+function renderCalDays() {
+  const today = 25;
+  const eventByDay = {};
+  events.forEach(e => {
+    if (!eventByDay[e.day]) eventByDay[e.day] = [];
+    eventByDay[e.day].push(e);
+  });
+  let html = '';
+  for (let i = 0; i < 5; i++) html += `<div class="cal-day dim"><div class="cal-day-num">${26 + i}</div></div>`;
+  for (let d = 1; d <= 31; d++) {
+    const evs = eventByDay[d] || [];
+    const classes = ['cal-day'];
+    if (d === today) classes.push('today');
+    html += `<div class="${classes.join(' ')}" onclick="openAddEvent(${d})" title="클릭해서 일정 추가">
+      <div class="cal-day-num">${d}</div>
+      ${evs.slice(0, 2).map(e => `<div class="cal-event ${e.tagClass}" onclick="event.stopPropagation()">${e.title}</div>`).join('')}
+      ${evs.length > 2 ? `<div style="font-size:10px;color:var(--text-faint);padding-left:4px" onclick="event.stopPropagation()">+${evs.length - 2}개</div>` : ''}
+    </div>`;
+  }
+  // 7월 시작 부분
+  const totalCells = 5 + 31;
+  const remaining = (7 - (totalCells % 7)) % 7;
+  for (let i = 1; i <= remaining; i++) html += `<div class="cal-day dim"><div class="cal-day-num">${i}</div></div>`;
+  document.getElementById('calDays').innerHTML = html;
+}
+
+function renderAssignments() {
+  // 진행 중인 과제 (그룹별)
+  const activeHtml = assignments.map(g => {
+    const activeItems = g.items.filter(it => !it.done);
+    if (activeItems.length === 0) return '';
+    return `
+    <div class="assignment-group">
+      <div class="assignment-group-header">
+        <span class="subject-dot" style="background:${g.color}"></span>
+        <span class="subject-name">${g.subject}</span>
+        <span class="subject-meta">${activeItems.length}개 미제출</span>
+      </div>
+      ${activeItems.map(it => assignmentItemHtml(it, g)).join('')}
+    </div>`;
+  }).join('');
+
+  // 완료된 과제 (전체 통합)
+  const completedItems = [];
+  assignments.forEach(g => {
+    g.items.filter(it => it.done).forEach(it => {
+      completedItems.push({ ...it, subjectName: g.subject, color: g.color });
+    });
+  });
+  const completedHtml = completedItems.length === 0 ? '' : `
+    <div class="completed-section ${completedItems.length > 3 ? 'collapsed' : ''}" id="completedSection">
+      <div class="completed-header" onclick="document.getElementById('completedSection').classList.toggle('collapsed')">
+        <svg class="completed-chevron" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><polyline points="6 9 12 15 18 9"/></svg>
+        <span>완료된 과제</span>
+        <span class="completed-count">${completedItems.length}개</span>
+      </div>
+      <div class="completed-list">
+        ${completedItems.map(it => `
+          <div class="assignment-item done">
+            <div class="assignment-checkbox done" onclick="event.stopPropagation();toggleAssignment('${it.id}')">
+              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3"><polyline points="20 6 9 17 4 12"/></svg>
+            </div>
+            <div class="assignment-info">
+              <div class="assignment-title">${it.title}</div>
+              <div class="assignment-source"><span class="subject-dot" style="background:${it.color};display:inline-block;margin-right:6px;vertical-align:middle;"></span>${it.subjectName} · ${it.source}</div>
+            </div>
+            ${linkButtonHtml(it)}
+            <div class="assignment-due">${it.due}</div>
+            <div class="assignment-status">제출 완료</div>
+          </div>
+        `).join('')}
+      </div>
+    </div>
+  `;
+
+  const emptyHtml = !activeHtml ? `<div class="empty-state"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5"><polyline points="20 6 9 17 4 12"/></svg><h3>모든 과제를 완료했어요</h3><p>잘했어. 잠시 쉬어가도 좋아.</p></div>` : '';
+
+  document.getElementById('assignments').innerHTML = activeHtml + emptyHtml + completedHtml;
+}
+
+function assignmentItemHtml(it, g) {
+  return `
+    <div class="assignment-item">
+      <div class="assignment-checkbox" onclick="event.stopPropagation();toggleAssignment('${it.id}')">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3"><polyline points="20 6 9 17 4 12"/></svg>
+      </div>
+      <div class="assignment-info">
+        <div class="assignment-title">${it.title}</div>
+        <div class="assignment-source">${it.source}</div>
+      </div>
+      ${linkButtonHtml(it)}
+      <div class="assignment-due ${it.urgent ? 'urgent' : ''}">${it.due}</div>
+      <div class="assignment-status">미제출</div>
+    </div>
+  `;
+}
+
+function linkButtonHtml(it) {
+  if (it.link) {
+    return `<a class="assignment-link" href="${it.link}" target="_blank" onclick="event.stopPropagation()" title="${it.link}">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M10 13a5 5 0 0 0 7.54.54l3-3a5 5 0 0 0-7.07-7.07l-1.72 1.71"/><path d="M14 11a5 5 0 0 0-7.54-.54l-3 3a5 5 0 0 0 7.07 7.07l1.71-1.71"/></svg>
+    </a>
+    <button class="assignment-link-edit" onclick="event.stopPropagation();editAssignmentLink('${it.id}')" title="링크 수정">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M11 4H4a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2v-7"/><path d="M18.5 2.5a2.121 2.121 0 0 1 3 3L12 15l-4 1 1-4 9.5-9.5z"/></svg>
+    </button>`;
+  }
+  return `<button class="assignment-link-add" onclick="event.stopPropagation();editAssignmentLink('${it.id}')" title="링크 추가">
+    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><line x1="12" y1="5" x2="12" y2="19"/><line x1="5" y1="12" x2="19" y2="12"/></svg>
+    링크
+  </button>`;
+}
+
+function toggleAssignment(id) {
+  for (const g of assignments) {
+    for (const it of g.items) {
+      if (it.id === id) {
+        it.done = !it.done;
+        showToast(it.done ? '✓ 완료 처리됐어요' : '미완료로 변경됐어요');
+        renderAssignments();
+        return;
+      }
+    }
+  }
+}
+
+let currentEditingAssignmentId = null;
+
+function editAssignmentLink(id) {
+  let target = null;
+  for (const g of assignments) {
+    for (const it of g.items) {
+      if (it.id === id) { target = it; break; }
+    }
+    if (target) break;
+  }
+  if (!target) return;
+  currentEditingAssignmentId = id;
+  document.getElementById('linkModalTitle').textContent = target.link ? '과제 링크 수정' : '과제 링크 추가';
+  document.getElementById('linkAssignmentName').textContent = target.title;
+  document.getElementById('linkInput').value = target.link || '';
+  document.getElementById('linkRemoveBtn').style.display = target.link ? '' : 'none';
+  document.getElementById('linkModal').classList.add('open');
+  document.getElementById('modalOverlay').classList.add('open');
+  setTimeout(() => {
+    const input = document.getElementById('linkInput');
+    input.focus();
+    input.select();
+  }, 100);
+}
+
+function closeLinkModal() {
+  document.getElementById('linkModal').classList.remove('open');
+  document.getElementById('modalOverlay').classList.remove('open');
+  currentEditingAssignmentId = null;
+}
+
+function saveAssignmentLink() {
+  if (!currentEditingAssignmentId) return;
+  const url = document.getElementById('linkInput').value.trim();
+  if (url && !url.match(/^https?:\/\//i)) {
+    showToast('URL은 http:// 또는 https://로 시작해야 해요');
+    return;
+  }
+  for (const g of assignments) {
+    for (const it of g.items) {
+      if (it.id === currentEditingAssignmentId) {
+        it.link = url;
+        showToast(url ? '✓ 링크가 저장됐어요' : '링크가 제거됐어요');
+        closeLinkModal();
+        renderAssignments();
+        return;
+      }
+    }
+  }
+}
+
+function removeAssignmentLink() {
+  document.getElementById('linkInput').value = '';
+  saveAssignmentLink();
+}
+
+// 모든 모달 한번에 닫기 (오버레이 클릭용)
+function closeAllModals() {
+  closeManualRegister();
+  closeLinkModal();
+}
+
+function notifPageItemHtml(n) {
+  return `
+    <div class="notif-page-item ${n.done ? 'done' : ''}">
+      <div class="notif-check ${n.done ? 'checked' : ''}" onclick="event.stopPropagation();toggleNotifDone('${n.id}')" title="${n.done ? '미완료로' : '완료로'}">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3"><polyline points="20 6 9 17 4 12"/></svg>
+      </div>
+      <div class="notif-icon ${n.icon}" onclick="openNotifLink('${n.id}')">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">${n.svg}</svg>
+      </div>
+      <div class="notif-body" onclick="openNotifLink('${n.id}')">
+        <div class="notif-page-title">${n.title}</div>
+        <div class="notif-page-desc">${n.desc}</div>
+      </div>
+      <div class="notif-time">${n.time}</div>
+    </div>
+  `;
+}
+
+function renderNotifPage() {
+  const active = notifications.filter(n => !n.done);
+  const done = notifications.filter(n => n.done);
+
+  let html = '';
+  if (active.length === 0 && done.length === 0) {
+    html = `<div class="empty-state"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5"><polyline points="20 6 9 17 4 12"/></svg><h3>모두 처리됐어요</h3><p>새 알림이 도착하면 여기에 표시돼.</p></div>`;
+  } else {
+    html = active.map(notifPageItemHtml).join('');
+    if (done.length > 0) {
+      html += `
+        <div class="completed-section ${done.length > 3 ? 'collapsed' : ''}" id="doneNotifSection" style="margin-top:16px;">
+          <div class="completed-header" onclick="document.getElementById('doneNotifSection').classList.toggle('collapsed')">
+            <svg class="completed-chevron" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><polyline points="6 9 12 15 18 9"/></svg>
+            <span>처리 완료된 알림</span>
+            <span class="completed-count">${done.length}개</span>
+          </div>
+          <div class="completed-list notif-completed-list">
+            ${done.map(notifPageItemHtml).join('')}
+          </div>
+        </div>
+      `;
+    }
+  }
+  document.getElementById('notifPage').innerHTML = html;
+  updateNotifBadge();
+}
+
+function toggleNotifDone(id) {
+  const n = notifications.find(x => x.id === id);
+  if (n) {
+    n.done = !n.done;
+    showToast(n.done ? '✓ 완료 처리됐어요' : '미완료로 변경됐어요');
+    renderNotifPage();
+    renderDashNotifs();
+  }
+}
+
+function openNotifLink(id) {
+  const n = notifications.find(x => x.id === id);
+  if (!n || !n.link) return;
+  if (n.link.type === 'mail') {
+    navigate('mail', document.querySelectorAll('.nav-item')[1]);
+    setTimeout(() => openMailDetail(n.link.id), 250);
+  } else if (n.link.type === 'assignment') {
+    navigate('assignments', document.querySelectorAll('.nav-item')[3]);
+    // 해당 과제 항목 하이라이트 효과
+    setTimeout(() => {
+      const items = document.querySelectorAll('.assignment-item');
+      items.forEach(it => {
+        if (it.textContent.includes(n.title.split(':').pop().trim().split(' (')[0])) {
+          it.style.background = 'var(--accent-soft)';
+          it.scrollIntoView({ behavior: 'smooth', block: 'center' });
+          setTimeout(() => it.style.background = '', 1800);
+        }
+      });
+    }, 250);
+  }
+}
+
+function updateNotifBadge() {
+  const count = notifications.filter(n => !n.done).length;
+  const badge = document.querySelectorAll('.nav-item')[4].querySelector('.nav-badge');
+  if (badge) {
+    badge.textContent = count;
+    badge.style.display = count > 0 ? '' : 'none';
+  }
+}
+
+function renderFailed() {
+  const pending = failed.filter(f => f.status === 'pending');
+  const ignored = failed.filter(f => f.status === 'ignored');
+
+  // 배너 업데이트
+  const banner = document.querySelector('#page-failed .failed-banner');
+  if (banner) {
+    if (pending.length > 0) {
+      banner.style.display = '';
+      banner.querySelector('span').textContent = `${pending.length}개의 메일에서 날짜를 인식하지 못했어요. 직접 확인 후 등록해주세요.`;
+    } else {
+      banner.style.display = 'none';
+    }
+  }
+
+  const pendingHtml = pending.length === 0
+    ? `<div class="empty-state"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5"><polyline points="20 6 9 17 4 12"/></svg><h3>모두 처리됐어요</h3><p>분류 실패 항목이 없어요.</p></div>`
+    : pending.map(f => `
+        <div class="failed-item">
+          <div class="failed-from">${f.from}</div>
+          <div class="failed-subject">${f.subject}</div>
+          <div class="failed-snippet">${f.snippet}</div>
+          <div class="failed-actions">
+            <button class="btn btn-primary" onclick="openManualRegister('${f.id}')">직접 등록</button>
+            <button class="btn btn-ghost" onclick="ignoreFailed('${f.id}')">무시</button>
+          </div>
+        </div>
+      `).join('');
+
+  const ignoredHtml = ignored.length === 0 ? '' : `
+    <div class="completed-section collapsed" id="ignoredSection" style="margin-top:24px;">
+      <div class="completed-header" onclick="document.getElementById('ignoredSection').classList.toggle('collapsed')">
+        <svg class="completed-chevron" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><polyline points="6 9 12 15 18 9"/></svg>
+        <span>무시한 항목</span>
+        <span class="completed-count">${ignored.length}개</span>
+      </div>
+      <div class="completed-list" style="padding:0;">
+        ${ignored.map(f => `
+          <div class="failed-item" style="border:none;border-bottom:1px solid var(--border);border-radius:0;margin:0;">
+            <div class="failed-from">${f.from}</div>
+            <div class="failed-subject" style="opacity:0.7;">${f.subject}</div>
+            <div class="failed-snippet">${f.snippet}</div>
+            <div class="failed-actions">
+              <button class="btn btn-ghost" onclick="restoreFailed('${f.id}')">복원</button>
+            </div>
+          </div>
+        `).join('')}
+      </div>
+    </div>
+  `;
+
+  document.getElementById('failedItems').innerHTML = pendingHtml + ignoredHtml;
+}
+
+function ignoreFailed(id) {
+  const item = failed.find(f => f.id === id);
+  if (item) {
+    item.status = 'ignored';
+    showToast('무시 처리됐어요');
+    renderFailed();
+    updateFailedBadge();
+  }
+}
+
+function restoreFailed(id) {
+  const item = failed.find(f => f.id === id);
+  if (item) {
+    item.status = 'pending';
+    showToast('복원됐어요');
+    renderFailed();
+    updateFailedBadge();
+  }
+}
+
+function updateFailedBadge() {
+  const pending = failed.filter(f => f.status === 'pending').length;
+  const badge = document.querySelectorAll('.nav-item')[5].querySelector('.nav-badge');
+  if (badge) {
+    badge.textContent = pending;
+    badge.style.display = pending > 0 ? '' : 'none';
+  }
+}
+
+// 직접 등록 모달
+function openManualRegister(id) {
+  const item = failed.find(f => f.id === id);
+  if (!item) return;
+  document.getElementById('registerTitle').value = item.subject;
+  document.getElementById('registerDate').value = '';
+  document.getElementById('registerTime').value = '23:59';
+  document.getElementById('registerModal').dataset.failedId = id;
+  document.getElementById('registerModal').dataset.mode = 'failed';
+  document.querySelector('#registerModal .modal-header h3').textContent = '일정 직접 등록';
+  document.getElementById('registerModal').classList.add('open');
+  document.getElementById('modalOverlay').classList.add('open');
+  setTimeout(() => document.getElementById('registerDate').focus(), 100);
+}
+
+function openAddEvent(preselectedDay) {
+  document.getElementById('registerTitle').value = '';
+  // 5월 25일 기준의 today에서 시작
+  const defaultDate = preselectedDay
+    ? `2026-05-${String(preselectedDay).padStart(2,'0')}`
+    : '2026-05-25';
+  document.getElementById('registerDate').value = defaultDate;
+  document.getElementById('registerTime').value = '23:59';
+  document.getElementById('registerModal').dataset.mode = 'add';
+  document.getElementById('registerModal').dataset.failedId = '';
+  document.querySelector('#registerModal .modal-header h3').textContent = '새 일정 추가';
+  document.getElementById('registerModal').classList.add('open');
+  document.getElementById('modalOverlay').classList.add('open');
+  setTimeout(() => document.getElementById('registerTitle').focus(), 100);
+}
+
+function closeManualRegister() {
+  document.getElementById('registerModal').classList.remove('open');
+  document.getElementById('modalOverlay').classList.remove('open');
+}
+
+function submitManualRegister() {
+  const title = document.getElementById('registerTitle').value.trim();
+  const date = document.getElementById('registerDate').value;
+  const time = document.getElementById('registerTime').value || '23:59';
+  const modal = document.getElementById('registerModal');
+  const mode = modal.dataset.mode;
+  const id = modal.dataset.failedId;
+  if (!title) { showToast('제목을 입력해주세요'); return; }
+  if (!date) { showToast('날짜를 선택해주세요'); return; }
+  const [year, month, day] = date.split('-').map(Number);
+  // 캘린더에 추가
+  events.push({
+    date: `${String(month).padStart(2,'0')}.${String(day).padStart(2,'0')}`,
+    day: day,
+    title: title,
+    subject: mode === 'failed' ? '직접 등록 · 분류 실패에서 변환' : '직접 추가',
+    tag: '일정',
+    tagClass: '',
+    urgent: false,
+  });
+  // failed에서 제거 (failed 모드인 경우만)
+  if (mode === 'failed' && id) {
+    const idx = failed.findIndex(f => f.id === id);
+    if (idx >= 0) failed.splice(idx, 1);
+    renderFailed();
+    updateFailedBadge();
+  }
+  closeManualRegister();
+  showToast(`✓ ${month}월 ${day}일 캘린더에 등록됐어요`);
+  renderEvents();
+  renderMiniCal();
+  renderCalDays();
+}
+
+// ===== 검색 =====
+function highlight(text, q) {
+  if (!q) return text;
+  const re = new RegExp(`(${q.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')})`, 'gi');
+  return text.replace(re, '<mark>$1</mark>');
+}
+
+function performSearch(query) {
+  const q = query.trim();
+  if (!q) return;
+  const ql = q.toLowerCase();
+
+  // 메일에서 검색
+  const mailHits = mails.filter(m =>
+    m.subject.toLowerCase().includes(ql) ||
+    m.preview.toLowerCase().includes(ql) ||
+    m.from.toLowerCase().includes(ql) ||
+    m.fullBody.some(p => p.toLowerCase().includes(ql))
+  );
+  // 일정에서 검색
+  const eventHits = events.filter(e =>
+    e.title.toLowerCase().includes(ql) ||
+    e.subject.toLowerCase().includes(ql)
+  );
+  // 과제에서 검색
+  const assignHits = [];
+  assignments.forEach(g => {
+    g.items.forEach(it => {
+      if (it.title.toLowerCase().includes(ql) ||
+          it.source.toLowerCase().includes(ql) ||
+          g.subject.toLowerCase().includes(ql)) {
+        assignHits.push({ ...it, subjectName: g.subject, color: g.color });
+      }
+    });
+  });
+
+  const total = mailHits.length + eventHits.length + assignHits.length;
+  document.getElementById('searchSummary').innerHTML = total === 0
+    ? `"<strong>${q}</strong>"에 대한 결과가 없어요`
+    : `"<strong>${q}</strong>"에 대한 결과 <strong>${total}건</strong> · 메일 ${mailHits.length} · 일정 ${eventHits.length} · 과제 ${assignHits.length}`;
+
+  let html = '';
+  if (mailHits.length) {
+    html += `<div class="search-section">
+      <div class="search-section-header">
+        <div class="search-section-title">메일</div>
+        <div class="search-section-count">${mailHits.length}건</div>
+      </div>
+      ${mailHits.map(m => `
+        <div class="search-result" onclick="navigateAndOpenMail(${m.id})">
+          <div class="search-result-icon"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M4 4h16c1.1 0 2 .9 2 2v12c0 1.1-.9 2-2 2H4c-1.1 0-2-.9-2-2V6c0-1.1.9-2 2-2z"/><polyline points="22,6 12,13 2,6"/></svg></div>
+          <div class="search-result-body">
+            <div class="search-result-title">${highlight(m.subject, q)}</div>
+            <div class="search-result-meta">${highlight(m.from, q)} · ${m.time}</div>
+          </div>
+        </div>
+      `).join('')}
+    </div>`;
+  }
+  if (eventHits.length) {
+    html += `<div class="search-section">
+      <div class="search-section-header">
+        <div class="search-section-title">일정</div>
+        <div class="search-section-count">${eventHits.length}건</div>
+      </div>
+      ${eventHits.map(e => `
+        <div class="search-result" onclick="navigate('calendar', document.querySelectorAll('.nav-item')[2])">
+          <div class="search-result-icon"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="3" y="4" width="18" height="18" rx="2"/><line x1="16" y1="2" x2="16" y2="6"/><line x1="8" y1="2" x2="8" y2="6"/><line x1="3" y1="10" x2="21" y2="10"/></svg></div>
+          <div class="search-result-body">
+            <div class="search-result-title">${highlight(e.title, q)}</div>
+            <div class="search-result-meta">${highlight(e.subject, q)} · ${e.date}</div>
+          </div>
+        </div>
+      `).join('')}
+    </div>`;
+  }
+  if (assignHits.length) {
+    html += `<div class="search-section">
+      <div class="search-section-header">
+        <div class="search-section-title">과제</div>
+        <div class="search-section-count">${assignHits.length}건</div>
+      </div>
+      ${assignHits.map(a => `
+        <div class="search-result" onclick="navigate('assignments', document.querySelectorAll('.nav-item')[3])">
+          <div class="search-result-icon" style="background:${a.color}22;color:${a.color}"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/><polyline points="14 2 14 8 20 8"/></svg></div>
+          <div class="search-result-body">
+            <div class="search-result-title">${highlight(a.title, q)} ${a.done ? '<span style="font-size:10px;color:var(--text-faint);font-weight:500;">· 완료</span>' : ''}</div>
+            <div class="search-result-meta">${highlight(a.subjectName, q)} · ${a.source} · 마감 ${a.due}</div>
+          </div>
+        </div>
+      `).join('')}
+    </div>`;
+  }
+  if (total === 0) {
+    html = `<div class="search-empty"><h3 style="font-size:16px;font-weight:600;color:var(--text);margin-bottom:8px;">검색 결과가 없어요</h3><p style="font-size:13px;">다른 키워드로 시도해보세요.</p></div>`;
+  }
+  document.getElementById('searchResults').innerHTML = html;
+
+  // 검색 결과 페이지로 이동 (메뉴 활성화 해제)
+  document.querySelectorAll('.page-section').forEach(s => s.classList.remove('active'));
+  document.getElementById('page-search').classList.add('active');
+  document.querySelectorAll('.nav-item').forEach(n => n.classList.remove('active'));
+  window.scrollTo(0, 0);
+}
+
+function navigateAndOpenMail(id) {
+  // 페이지 이동 없이 메일 상세 패널만 연다 - 검색 결과 페이지 유지
+  openMailDetail(id);
+}
+function login() {
+  const checked = document.querySelector('.consent-area input[type=checkbox]').checked;
+  if (!checked) {
+    showToast('약관 동의가 필요해요');
+    return;
+  }
+  // 실제 Google OAuth로 이동
+  window.location.href = '/auth/google';
+}
+
+async function logout() {
+  if (!confirm('로그아웃 하시겠어요?')) return;
+  try {
+    const r = await fetch('/auth/logout', { method: 'POST', credentials: 'same-origin' });
+    if (r.status === 429) {
+      window.location.href = '/auth/logout';
+      return;
+    }
+  } catch {
+    window.location.href = '/auth/logout';
+    return;
+  }
+  window.location.replace('/');
+}
+
+function navigate(page, el) {
+  document.querySelectorAll('.page-section').forEach(s => s.classList.remove('active'));
+  document.getElementById('page-' + page).classList.add('active');
+  if (el) {
+    document.querySelectorAll('.nav-item').forEach(n => n.classList.remove('active'));
+    el.classList.add('active');
+  }
+  window.scrollTo(0, 0);
+}
+
+function openMailDetail(id) {
+  const mail = mails.find(m => m.id === id) || mails[0];
+  currentMailId = mail.id;
+  // 읽음 처리
+  if (mail.unread) {
+    mail.unread = false;
+    renderMails();
+  }
+  // 내용 채우기
+  document.getElementById('detailSubject').textContent = mail.subject;
+  document.getElementById('detailFrom').innerHTML = `<strong>${mail.from}</strong> &lt;${mail.fromEmail}&gt; · ${mail.time}`;
+  document.getElementById('detailBody').innerHTML = mail.fullBody.map(p => `<p>${p}</p>`).join('');
+  // 추출 카드
+  const extractedBox = document.querySelector('.mail-detail-extracted');
+  if (mail.extracted) {
+    extractedBox.style.display = '';
+    document.getElementById('extractedTitle').textContent = mail.extracted.title;
+    document.getElementById('extractedTime').textContent = mail.extracted.time;
+  } else {
+    extractedBox.style.display = 'none';
+  }
+  // 답장 영역 초기화
+  cancelReply();
+  document.getElementById('composeTo').textContent = mail.from;
+  // 답장 완료 상태에 따라 답장하기 버튼 표시
+  document.getElementById('mailActions').style.display = '';
+  // 패널 열기
+  document.getElementById('mailDetail').classList.add('open');
+  document.getElementById('mailOverlay').classList.add('open');
+}
+
+function closeMailDetail() {
+  document.getElementById('mailDetail').classList.remove('open');
+  document.getElementById('mailOverlay').classList.remove('open');
+  cancelReply();
+}
+
+function openCompose() {
+  document.getElementById('composeArea').classList.remove('hidden');
+  document.getElementById('mailActions').style.display = 'none';
+  setTimeout(() => document.getElementById('composeBody').focus(), 100);
+}
+
+function cancelReply() {
+  document.getElementById('composeArea').classList.add('hidden');
+  document.getElementById('composeBody').value = '';
+  document.getElementById('mailActions').style.display = '';
+}
+
+function sendReply() {
+  const text = document.getElementById('composeBody').value.trim();
+  if (!text) {
+    showToast('답장 내용을 입력해주세요');
+    return;
+  }
+  // 시연: 답장 완료 처리 + 완료 상태로 이동
+  const mail = mails.find(m => m.id === currentMailId);
+  if (mail) {
+    mail.replyDone = true;
+    mail.done = true;
+    mail.unread = false;
+    renderMails();
+  }
+  cancelReply();
+  showToast('✓ 답장이 전송됐어요 (시연용)');
+  setTimeout(closeMailDetail, 600);
+}
+
+function markComplete() {
+  const mail = mails.find(m => m.id === currentMailId);
+  if (mail) {
+    mail.replyDone = true;
+    mail.done = true;
+    mail.unread = false;
+    renderMails();
+  }
+  showToast('완료 처리됐어요');
+  closeMailDetail();
+}
+
+function showToast(msg) {
+  const t = document.getElementById('toast');
+  document.getElementById('toastMsg').textContent = msg;
+  t.classList.add('show');
+  clearTimeout(window._toastTimer);
+  window._toastTimer = setTimeout(() => t.classList.remove('show'), 2400);
+}
+
+async function syncNow() {
+  showToast('동기화 중...');
+  try {
+    await fetch('/api/mails/sync', { method: 'POST', credentials: 'same-origin' });
+    await loadRealData();
+    showToast('동기화 완료');
+  } catch {
+    showToast('동기화 실패');
+  }
+}
+
+// 검색
+document.getElementById('searchInput').addEventListener('keydown', e => {
+  if (e.key === 'Enter' && e.target.value.trim()) {
+    performSearch(e.target.value);
+  }
+});
+
+// 링크 입력 Enter
+document.addEventListener('keydown', e => {
+  if (e.key === 'Enter' && document.getElementById('linkModal').classList.contains('open') && document.activeElement.id === 'linkInput') {
+    saveAssignmentLink();
+  }
+  // Esc로 모달 닫기
+  if (e.key === 'Escape') {
+    if (document.getElementById('linkModal').classList.contains('open')) closeLinkModal();
+    if (document.getElementById('registerModal').classList.contains('open')) closeManualRegister();
+  }
+});
+
+// 필터 클릭 - 실제 필터링
+document.addEventListener('click', e => {
+  const filterBtn = e.target.closest('.filter-item');
+  if (filterBtn && filterBtn.dataset.filter !== undefined) {
+    // 모든 필터 그룹의 active 해제
+    document.querySelectorAll('.filter-item').forEach(f => f.classList.remove('active'));
+    filterBtn.classList.add('active');
+    currentFilter = filterBtn.dataset.filter;
+    renderMails();
+    return;
+  }
+  const sortBtn = e.target.closest('.sort-btn');
+  if (sortBtn && sortBtn.dataset.sort !== undefined) {
+    const parent = sortBtn.closest('.mail-toolbar');
+    if (parent) {
+      parent.querySelectorAll('.sort-btn').forEach(b => b.classList.remove('active'));
+      sortBtn.classList.add('active');
+      currentSort = sortBtn.dataset.sort;
+      renderMails();
+      return;
+    }
+  }
+  // 캘린더의 정렬류 버튼 (월/주/일) - 시연용으로 활성화만
+  if (sortBtn) {
+    const parent = sortBtn.closest('.cal-header');
+    if (parent) {
+      parent.querySelectorAll('.sort-btn').forEach(b => b.classList.remove('active'));
+      sortBtn.classList.add('active');
+    }
+  }
+  if (e.target.closest('.settings-nav button')) {
+    const btn = e.target.closest('.settings-nav button');
+    document.querySelectorAll('.settings-nav button').forEach(b => b.classList.remove('active'));
+    btn.classList.add('active');
+    const tab = btn.dataset.settingsTab;
+    if (tab) {
+      document.querySelectorAll('.settings-tab').forEach(t => t.classList.remove('active'));
+      const target = document.querySelector(`[data-tab-content="${tab}"]`);
+      if (target) target.classList.add('active');
+    }
+  }
+});
+
+// 톤·테마 토글 (설정 안에서)
+document.addEventListener('click', e => {
+  const tb = e.target.closest('[data-tone-btn]');
+  if (tb) {
+    document.querySelectorAll('[data-tone-btn]').forEach(b => b.classList.remove('active'));
+    tb.classList.add('active');
+    document.body.dataset.tone = tb.dataset.toneBtn;
+  }
+  const th = e.target.closest('[data-theme-btn]');
+  if (th) {
+    document.querySelectorAll('[data-theme-btn]').forEach(b => b.classList.remove('active'));
+    th.classList.add('active');
+    document.body.dataset.theme = th.dataset.themeBtn;
+  }
+});
+
+// ===== 백엔드 연결 =====
+async function apiGet(path) {
+  try {
+    const r = await fetch(path, {
+      credentials: 'same-origin',
+      cache: 'no-store',
+      headers: { 'Cache-Control': 'no-cache' }
+    });
+    if (!r.ok) return null;
+    return await r.json();
+  } catch { return null; }
+}
+
+// 백엔드 메일 형식 → 프론트 메일 형식 매핑
+function mapMail(m) {
+  const fromMatch = /^(.*?)\s*<([^>]+)>\s*$/.exec(m.from || '');
+  const fromName = fromMatch ? fromMatch[1].replace(/"/g, '').trim() : (m.from || '(알 수 없음)');
+  const fromEmail = fromMatch ? fromMatch[2] : (m.from || '');
+  const d = m.date ? new Date(m.date) : new Date();
+  const bodyText = (m.body || m.snippet || '').replace(/\r/g, '');
+  return {
+    id: m.id,
+    from: fromName || fromEmail,
+    fromEmail,
+    subject: m.subject || '(제목 없음)',
+    preview: (m.snippet || bodyText.slice(0, 120)).slice(0, 200),
+    time: d.toLocaleString('ko-KR', { hour: '2-digit', minute: '2-digit' }),
+    timestamp: d,
+    unread: (m.labelIds || []).includes('UNREAD'),
+    replyNeeded: false,
+    hasAssignment: !!m.extractedEventId,
+    done: !!m.done,
+    replyDone: !!m.replyDone,
+    category: m.category || 'other',
+    fullBody: bodyText.split(/\n+/).map(s => s.trim()).filter(Boolean).slice(0, 30),
+    extracted: null
+  };
+}
+
+const COLOR_POOL = ['#dc2626', '#2563eb', '#7c3aed', '#059669', '#ea580c', '#0891b2', '#be185d'];
+function pickColor(s) {
+  let h = 0;
+  for (let i = 0; i < (s || '').length; i++) h = (h * 31 + s.charCodeAt(i)) | 0;
+  return COLOR_POOL[Math.abs(h) % COLOR_POOL.length];
+}
+function formatDueShort2(iso) {
+  if (!iso) return '미정';
+  const d = new Date(iso);
+  return `${d.getMonth() + 1}.${String(d.getDate()).padStart(2, '0')} ${String(d.getHours()).padStart(2, '0')}:${String(d.getMinutes()).padStart(2, '0')}`;
+}
+function isUrgentIso(iso) {
+  if (!iso) return false;
+  const diff = new Date(iso) - new Date();
+  return diff > 0 && diff < 1000 * 60 * 60 * 24 * 3;
+}
+
+async function loadRealData() {
+  // 메일
+  const m = await apiGet('/api/mails');
+  if (m && m.ok && Array.isArray(m.data) && m.data.length) {
+    mails.length = 0;
+    m.data.forEach(x => mails.push(mapMail(x)));
+    renderMails();
+  }
+  // 과제
+  const a = await apiGet('/api/assignments');
+  if (a && a.ok && Array.isArray(a.data) && a.data.length) {
+    assignments.length = 0;
+    a.data.forEach(grp => {
+      assignments.push({
+        subject: grp.courseName || '수업',
+        color: pickColor(grp.courseName || ''),
+        items: (grp.items || []).map(it => ({
+          id: it.id,
+          title: it.title || '(제목 없음)',
+          source: 'Google Classroom',
+          due: formatDueShort2(it.dueDatetime),
+          urgent: isUrgentIso(it.dueDatetime),
+          done: !!it.done,
+          link: it.link || it.alternateLink || ''
+        }))
+      });
+    });
+    renderAssignments();
+  }
+  // 일정
+  const e = await apiGet('/api/events');
+  if (e && e.ok && Array.isArray(e.data) && e.data.length) {
+    events.length = 0;
+    e.data.forEach(ev => {
+      const d = new Date(ev.datetime);
+      events.push({
+        date: `${String(d.getMonth() + 1).padStart(2, '0')}.${String(d.getDate()).padStart(2, '0')}`,
+        day: d.getDate(),
+        title: ev.title || '일정',
+        subject: ev.source === 'classroom' ? 'Google Classroom' : (ev.source === 'regex' || ev.source === 'llm' ? 'AI 추출' : '직접 추가'),
+        tag: isUrgentIso(ev.datetime) ? '임박' : '일정',
+        tagClass: '',
+        urgent: isUrgentIso(ev.datetime)
+      });
+    });
+    renderEvents();
+    renderMiniCal();
+    renderCalDays();
+  }
+  // 알림
+  const n = await apiGet('/api/notifications');
+  if (n && n.ok && Array.isArray(n.data) && n.data.length) {
+    notifications.length = 0;
+    n.data.forEach(x => {
+      notifications.push({
+        id: x.id,
+        icon: '',
+        svg: '<path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/>',
+        title: x.title || '알림',
+        desc: x.desc || '',
+        time: '',
+        link: null,
+        done: !!x.done
+      });
+    });
+    renderNotifPage();
+    renderDashNotifs();
+  }
+}
+
+async function bootstrap() {
+  // 1차 렌더 (샘플) - 빈 화면 방지
+  renderEvents();
+  renderDashNotifs();
+  renderMiniCal();
+  renderMails();
+  renderCalDays();
+  renderAssignments();
+  renderNotifPage();
+  renderFailed();
+
+  // 로그인 상태 확인
+  const me = await apiGet('/auth/me');
+  if (me && me.ok && me.data && me.data.authenticated) {
+    document.getElementById('loginScreen').style.display = 'none';
+    document.getElementById('mainApp').style.display = 'block';
+    // 사이드바 사용자 정보 갱신
+    const p = me.data.profile || {};
+    const name = p.name || (p.email ? p.email.split('@')[0] : '사용자');
+    const avatar = (name[0] || '?').toUpperCase();
+    const userName = document.querySelector('.user-name');
+    const userMail = document.querySelector('.user-mail');
+    const userAvatar = document.querySelector('.user-avatar');
+    if (userName) userName.textContent = name;
+    if (userMail) userMail.textContent = p.email || '';
+    if (userAvatar) userAvatar.textContent = avatar;
+    // 인사말
+    const greet = document.querySelector('#page-dashboard .page-title');
+    if (greet) greet.textContent = `안녕, ${name}`;
+    // 실제 데이터 로드
+    await loadRealData();
+  } else {
+    document.getElementById('loginScreen').style.display = 'flex';
+    document.getElementById('mainApp').style.display = 'none';
+  }
+}
+
+bootstrap();
+</script>
+
+</body>
+</html>
